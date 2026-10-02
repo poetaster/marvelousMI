@@ -1098,8 +1098,8 @@ void read_encoders() {
       }
       engine_in = engineCount;
     } else {
-      float turn = ( (int) enc4.getDirection() * 0.01f ) + envAttack;
-      CONSTRAIN(turn, 0.f, 1.0f)
+      float turn = ( (int) enc4.getDirection() * 0.09f ) + envAttack;
+      CONSTRAIN(turn, 0.01f, 1.0f)
       envAttack = turn;
       env->setAttackRate(envAttack * SAMPLERATE);  // .01 second
     }
