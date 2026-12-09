@@ -6,7 +6,6 @@ enum {
   MODE_COUNT   // how many modes we got
 };
 
-int display_mode = 0;
 uint8_t display_repeats = 0;
 
 int32_t display_timer;
@@ -54,12 +53,12 @@ const int gate_bar_height = 4;
 
 void updateGauges() {
   drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
-  drawCircle( morph_in * 100, line_2_1.x + 16, line_2_1.y ); // morph
-  if (voice_number != 2) {
-    drawCircle( harm_in * 100, line_2_2.x + 16, line_2_2.y ); // harm
-    drawCircle( position_in * 100, line_3_3.x + 16, line_3_3.y ); // position
+  drawCircle( lfoShape_in * 100, line_2_1.x + 16, line_2_1.y ); // morph
+  drawCircle( lfoSpeed_in * 100, line_2_2.x + 16, line_2_2.y ); // harm
+  drawCircle( fltCutoff_in * 100, line_2_3.x + 16, line_2_3.y ); //  timbre
+  if (display_mode == 1) {
+    drawCircle( fltReso_in * 100, line_3_3.x + 16, line_3_3.y ); // position
   }
-  drawCircle( timbre_in * 100, line_2_3.x + 16, line_2_3.y ); //  timbre
 }
 
 void displayCalibration() {

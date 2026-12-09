@@ -5,7 +5,7 @@
 //  EarLevel Engineering: earlevel.com
 //  Copyright 2012 Nigel Redmon
 //
-//  For a complete explanation of the ADSR envelope generator and code,
+//  For a complete explanation of the GADSR envelope generator and code,
 //  read the series of articles by the author, starting here:
 //  http://www.earlevel.com/main/2013/06/03/envelope-generators-adsr-code/
 //
@@ -15,19 +15,19 @@
 //  You may copy and distribute verbatim copies of this document.
 //  You may modify and use this source code to create binary code for your own purposes, free or commercial.
 //
-//  1.01  2016-01-02  njr   added calcCoef to SetTargetRatio functions that were in the ADSR widget but missing in this code
+//  1.01  2016-01-02  njr   added calcCoef to SetTargetRatio functions that were in the GADSR widget but missing in this code
 //  1.02  2017-01-04  njr   in calcCoef, checked for rate 0, to support non-IEEE compliant compilers
 //  1.03  2020-04-08  njr   changed float to double; large target ratio and rate resulted in exp returning 1 in calcCoef
 //
 
-#ifndef ADRS_h
-#define ADRS_h
+#ifndef GADSR_h
+#define GADSR_h
 
 
-class ADSR {
+class GADSR {
 public:
-	ADSR(void);
-	~ADSR(void);
+	GADSR(void);
+	~GADSR(void);
 	double process(void);
     double getOutput(void);
     int getState(void);
@@ -67,7 +67,7 @@ protected:
     double calcCoef(double rate, double targetRatio);
 };
 
-inline double ADSR::process() {
+inline double GADSR::process() {
 	switch (state) {
         case env_idle:
             break;
@@ -97,23 +97,23 @@ inline double ADSR::process() {
 	return output;
 }
 
-inline void ADSR::gate(int gate) {
+inline void GADSR::gate(int gate) {
 	if (gate)
 		state = env_attack;
 	else if (state != env_idle)
         state = env_release;
 }
 
-inline int ADSR::getState() {
+inline int GADSR::getState() {
     return state;
 }
 
-inline void ADSR::reset() {
+inline void GADSR::reset() {
     state = env_idle;
     output = 0.0;
 }
 
-inline double ADSR::getOutput() {
+inline double GADSR::getOutput() {
 	return output;
 }
 
