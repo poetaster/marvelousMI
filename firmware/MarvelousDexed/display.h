@@ -133,35 +133,27 @@ void displayADSR() {
   display.display();
 }
 
-void displayPlaits() {
+void displayMain() {
   display.clearDisplay();
   display.setFont(&Org_01);
   // // name
   display.setCursor(line_1_1.x, line_1_1.y);
-  display.print(oscnames[engine_in]);
-  //display.print(" ");
-  //display.print(voltage);
-
+  display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
   display.print("V");
-
   // morph
   display.setCursor(line_2_1.x, line_2_1.y);
   display.print("M");
   //display.print(morph_in);
-
-
   // harmonics
   display.setCursor(line_2_2.x, line_2_2.y);
   display.print("H");
   //display.print(harm_in);  // user sees 1-8
-
   // timber
   display.setCursor(line_2_3.x, line_2_3.y);
   display.print("T");
   //display.print(timbre_in);
-  // play/pause
   display.setCursor(line_3_3.x, line_3_3.y);
   display.print("P");
 
@@ -169,173 +161,6 @@ void displayPlaits() {
   display.display();
 }
 
-void displayRings() {
-  display.clearDisplay();
-  display.setFont(&Org_01);
-  // // name
-  display.setCursor(line_1_1.x, line_1_1.y);
-  if (easterEgg) {
-    display.print(FXnames[engine_in]);
-  } else {
-    display.print(modelnames[engine_in]);
-  }
-  // volume
-  display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-
-  // Damp
-  display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("D");
-
-  // harmonics
-  display.setCursor(line_2_2.x, line_2_2.y);
-  display.print("S");
-
-  // timber
-  display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("B");
-  //display.print(timbre_in,4);
-
-  //display.setCursor(line_1_2.x, line_2_1.y);
-  //display.print("P:");
-  //display.print(voices[0].patch.note);
-
-  // position
-  display.setCursor(line_3_3.x, line_3_3.y);
-  display.print("P");
-
-  updateGauges();
-  display.display();
-}
-
-void displayClouds() {
-  display.clearDisplay();
-  display.setFont(&Org_01);
-  // // name
-  display.setCursor(line_1_1.x, line_1_1.y);
-  display.print(cloudnames[engine_in]);
-  // volume
-  display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-  // Damp
-  display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("D");
-
-  // harmonics
-  display.setCursor(line_2_2.x, line_2_2.y);
-  display.print("S");
-
-  // timber
-  display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("T");
-  //display.print(timbre_in,4);
-
-  //display.setCursor(line_1_2.x, line_2_1.y);
-  //display.print("P:");
-  //display.print(voices[0].patch.note);
-
-  // position
-  display.setCursor(line_3_3.x, line_3_3.y);
-  display.print("P");
-
-  updateGauges();
-  display.display();
-}
-
-/* braids */
-void displayBraids() {
-  display.clearDisplay();
-  display.setFont(&Org_01);
-  // // name
-  display.setCursor(line_1_1.x, line_1_1.y);
-  display.print(braidsnames[engine_in]);
-  //display.print(" ");
-  //display.print(morph_mod);
-
-  // volume
-  display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-
-  display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("C");
-  //display.print(morph_in);
-  // harmonics
-  //display.setCursor(line_2_2.x, line_2_2.y);
-  //display.print("H: ");
-  //display.print(harm_in);  // user sees 1-8
-  // timber
-  display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("T");
-
-  //display.print(timbre_in);
-  //display.setCursor(line_1_2.x, line_2_1.y);
-  //display.print("P:");
-  //display.print(voices[0].patch.note);
-  // play/pause
-  //display.setCursor(line_2_3.x, line_2_3.y);
-  //display.print("m: ");
-  //display.print(display_mode);
-
-  updateGauges();
-  display.display();
-}
-
-/* original generic */
-void displayUpdate() {
-  display.clearDisplay();
-  display.setFont(&Org_01);
-  // // name
-  display.setCursor(line_1_1.x, line_1_1.y);
-  display.print(engine_in);
-  display.print(" ");
-
-  // volume
-  display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-
-  if (voice_number == 0) {
-    display.print(oscnames[engine_in]);
-  } else if (voice_number == 1) {
-    if (easterEgg) {
-      display.print(FXnames[engine_in]);
-    } else {
-      display.print(modelnames[engine_in]);
-    }
-  } else if (voice_number == 2) {
-    display.print(braidsnames[engine_in]);
-  } else if (voice_number == 3) {
-    display.print(cloudnames[engine_in]);
-  }
-
-  //display.setCursor(line_1_2.x, line_1_2.y);
-  //display.print(oscnames[engine_in]);
-
-  // morph
-  display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("M: ");
-  display.print(morph_in);
-
-  // harmonics
-  display.setCursor(line_2_2.x, line_2_2.y);
-  display.print("H: ");
-  display.print(harm_in);  // user sees 1-8
-
-  // timber
-  display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("T: ");
-  display.print(timbre_in);
-
-  //display.setCursor(line_1_2.x, line_2_1.y);
-  //display.print("P:");
-  //display.print(voices[0].patch.note);
-
-  // play/pause
-  //display.setCursor(line_2_3.x, line_2_3.y);
-  //display.print("m: ");
-  //display.print(display_mode);
-
-  display.display();
-}
 
 void displaySplash() {
   display.setRotation(2);

@@ -269,7 +269,7 @@ PioEncoder enc1(8);//, PIO pio0);
 // Setup a RotaryEncoder without pio/ the meta: 36, 37 usually
 // bournes is flipped
 #if defined(BOURNES)
-RotaryEncoder enc4( 37,  36,  RotaryEncoder::LatchMode::FOUR3); // bournes
+RotaryEncoder enc4( 36,  37,  RotaryEncoder::LatchMode::TWO03); // bournes
 #else
 RotaryEncoder enc4( 36,  37,  RotaryEncoder::LatchMode::FOUR3); // mark
 #endif

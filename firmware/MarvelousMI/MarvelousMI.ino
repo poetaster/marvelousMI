@@ -35,7 +35,7 @@ int txPin = 3;
 SoftwareSerial mySerial = SoftwareSerial(rxPin, txPin); //thruActivated
 Transport serialMIDI(mySerial);
 MIDI_NAMESPACE::MidiInterface<Transport> MIDI((Transport&)serialMIDI);
-
+//MIDI_CREATE_DEFAULT_INSTANCE();
 
 // start with CV input, switch on midi in or setting.
 bool midi_switch = false;
@@ -353,10 +353,6 @@ bool cv_connected(){
 }
 
 void setup() {
-  if (debug) {
-    Serial.begin(57600);
-    Serial.println(F("YUP"));
-  }
 
   Serial.begin(31250);
   // start encoders MUST be first because of PIO init?
@@ -689,6 +685,7 @@ void read_buttons() {
   bool longPress = false;
   int oneState = btn_one.read();
   int twoState = btn_two.read();
+  int threeState = btn_three.read();
   int fourState = btn_four.read();
 
   // we toggle button three for either position or timber encoder action
@@ -698,6 +695,10 @@ void read_buttons() {
   // we toggle button two state for either  adsr or normal parameters
   if ( btn_two.pressed() ) {
       btn_two_state = !btn_two_state;
+  }
+    // we toggle button two state for either  adsr or normal parameters
+  if ( btn_three.pressed() ) {
+      btn_three_state = !btn_three_state;
   }
 
   // if button one was held for more than 300 millis and we're in rings toggle easteregg
@@ -1015,19 +1016,19 @@ void read_encoders() {
       int turn = enc1_delta + octaveTotal;
       CONSTRAIN(turn, 2, 10)
       octaveTotal = turn;
-    }  else if (btn_three_state == 0 && btn_two_state == 0) {
+    }  else if (btn_two_state == 0 && btn_one_state == 0) {
       float turn = ( enc1_delta * 0.01f ) + timbre_in;
       CONSTRAIN(turn, 0.f, 1.0f)
       timbre_in = turn;
-    } else if (btn_three_state == 1 && btn_two_state == 0) {
-      float turn = ( enc1_delta * 0.01f ) + position_in;
-      CONSTRAIN(turn, 0.f, 1.0f)
-      position_in = turn;
-    } else if ( btn_two_state == 1) {
+    } else if (btn_two_state == 1  && btn_one_state == 0) {
       float turn =  enc1_delta  + envRelease;
       CONSTRAIN(turn, 1, 10)
       envRelease = turn;
       env->setReleaseRate(envRelease * SAMPLERATE);
+    } else if (btn_one_state == 1 && btn_two_state == 0 && btn_three_state == 0) {
+      float turn = ( enc1_delta * 0.01f ) + position_in;
+      CONSTRAIN(turn, 0.f, 1.0f)
+      position_in = turn;
     }
   }
   enc1_delta = 0;
@@ -1043,12 +1044,12 @@ void read_encoders() {
       float turn = ( enc2_delta * 0.01f ) + morph_in;
       CONSTRAIN(turn, 0.f, 1.0f)
       morph_in = turn;
-    } else if (btn_two_state == 1 && btn_one_state == 0) {
+    } else if (btn_two_state == 1 && btn_one_state == 0 ) {
       float turn = ( enc2_delta * 0.01f ) + envDecay;
       CONSTRAIN(turn, 0.f, 1.0f)
       envDecay = turn;
       env->setDecayRate(envDecay * SAMPLERATE);  // .01 second
-    } else if (btn_one_state == 1) {
+    } else if (btn_one_state == 1 && btn_two_state == 0 && btn_three_state == 0) {
       float turn = ( enc2_delta * 0.01f ) + global_volume;
       CONSTRAIN(turn, 0.f, 1.0f)
       global_volume = turn;
@@ -1067,15 +1068,11 @@ void read_encoders() {
       int turn = enc3_delta + octaveOffset;
       CONSTRAIN(turn, 0, 24)
       octaveOffset = turn;
-    }  else if (btn_two_state == 0) {
+    }  else if (btn_two_state == 0 && btn_one_state == 0) {
       float turn = ( enc3_delta * 0.01f ) + harm_in;
       CONSTRAIN(turn, 0.f, 1.0f)
       harm_in = turn;
-    } else if (btn_two_state == 1 && btn_three_state == 0) {
-      float turn = ( enc3_delta * 0.02f ) + global_volume;
-      CONSTRAIN(turn, 0.f, 1.0f)
-      global_volume = turn;
-    } else if (btn_three_state == 1 ) {
+    } else if (btn_two_state == 1 && btn_one_state == 0) {
       float turn = ( enc3_delta * 0.01f ) + envSustain;
       CONSTRAIN(turn, 0.f, 1.0f)
       envSustain = turn;
