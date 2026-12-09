@@ -176,7 +176,7 @@ int8_t fltReso_in = 32;
 int8_t level_in = 64; //IN(6);
 
 float lpg_in = 0.2f ;// IN(11);
-float pitch_in = 32.0f;
+uint8_t pitch_in = 32.0;
 float trigger_in = 0.0f; //IN(5);
 int8_t engine_in;
 char engine_name;
@@ -654,6 +654,7 @@ void voct_midi(int cv_in) {
 
   // this is a temporary move to get around clicking on trigger + note cv in
   if (pitch != previous_pitch) {
+    picoDexed.keyup(previous_pitch);
     previous_pitch = pitch;
     // this is the plaits version
 
@@ -667,6 +668,7 @@ void read_trigger() {
   trig = trig / 5 ;
 
   if (trig  > 500 && ! trigger_on ) {
+    picoDexed.keydown(pitch_in, 100);
     trigger_in = 1.0f;
     trigger_on = true;
     //if (millis() - envTimer > 50) {
