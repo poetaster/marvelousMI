@@ -71,6 +71,10 @@ void displayModulation()
   display.setFont(&Org_01);
   // // name
   display.setCursor(line_1_1.x, line_1_1.y);
+  display.print(bank_number);
+  display.print(" ");
+  display.print(program_number);
+  display.print(" ");
   display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
@@ -100,6 +104,10 @@ void displayFilter()
   display.setFont(&Org_01);
   // // name
   display.setCursor(line_1_1.x, line_1_1.y);
+  display.print(bank_number);
+  display.print(" ");
+  display.print(program_number);
+  display.print(" ");
   display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);

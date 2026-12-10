@@ -185,12 +185,13 @@ int bpm;
 int16_t selected_preset;
 
 // persist plaits 
-int8_t saved_morph = lfoShape_in;
-int8_t saved_harm = lfoSpeed_in;
-int8_t saved_timbre = fltCutoff_in;
-int8_t saved_position = fltReso_in;
+int8_t saved_lfoShape = lfoShape_in;
+int8_t saved_lfoSpeed = lfoSpeed_in;
+int8_t saved_fltCutoff = fltCutoff_in;
+int8_t saved_fltReso = fltReso_in;
 int8_t saved_level = 1.0f;
-int8_t saved_engine = 0;
+int8_t saved_prog = 0;
+int8_t saved_bank = 0;
 
 // persist global
 int8_t fm_mod = 0.0f ; //IN(7);
@@ -525,7 +526,7 @@ void loop() {
 
     if ( now - update_timer > 2 ) {
 
-      voct_midi(CV1);
+      //voct_midi(CV1);
       // only read cvs if at least one has input
       if ( cv_connected() == true) {
         read_cv();
@@ -557,11 +558,12 @@ void loop() {
  *  set the globals to values from last saved voice parameters
  */
 void setVoiceParameters(){
-    engine_in = saved_engine; // engine_in % 17;
-    lfoShape_in = saved_morph;
-    fltCutoff_in = saved_timbre;
-    lfoSpeed_in = saved_harm;
-    fltReso_in = saved_position;
+    program_number = saved_prog; // engine_in % 17;
+    bank_number = saved_bank; // engine_in % 17;
+    lfoShape_in = saved_lfoShape;
+    fltCutoff_in = saved_fltCutoff;
+    lfoSpeed_in = saved_lfoSpeed;
+    fltReso_in = saved_fltReso;
 }
 
 void read_buttons() {
@@ -604,15 +606,17 @@ void read_buttons() {
   // meta button pressed to cycle through banks
   if (btn_meta.rose()) {
     // save our last settings on meta button
-    saved_morph = lfoShape_in;
-    saved_timbre = fltCutoff_in;
-    saved_harm = lfoSpeed_in;
-    saved_engine = engine_in;
-    saved_position = fltReso_in;
+    saved_lfoShape = lfoShape_in;
+    saved_fltCutoff = fltCutoff_in;
+    saved_lfoSpeed = lfoSpeed_in;
+    saved_prog = program_number;
+    saved_bank = bank_number;
+    saved_fltReso = fltReso_in;
 
 //  increment current bank on meta button
     unsigned nBank = (picoDexed.GetCurrentBank () + 1) % picoDexed.GetNumBanks();
     picoDexed.BankSelectLSB( (uint8_t) nBank );
+    bank_number = nBank;
     //BankSelectLSB only arms the bank, a ProgramChange loads the voice
     loadProgram ( (uint8_t) picoDexed.GetCurrentProgram() );
     // Save to eeprom after mute 
@@ -650,8 +654,8 @@ void read_buttons() {
 void voct_midi(int cv_in) {
   int val = 0;
   //val = analogRead(cv_in); // read the A/D a few times and average for a more stable value
-  for (int j = 0; j < 9; ++j) val += analogRead(cv_in); // read the A/D a few times and average for a more stable value
-  val = val / 9;
+  for (int j = 0; j < 5; ++j) val += analogRead(cv_in); // read the A/D a few times and average for a more stable value
+  val = val / 5;
   if (calibrating) {
     mapping_upper_limit = val;
   }
@@ -681,7 +685,9 @@ void read_trigger() {
   for (int j = 0; j < 5; ++j) trig += analogRead(CV2); // read the A/D a few times and average for a more stable value
   trig = trig / 5 ;
 
-  if (trig  > 500 && ! trigger_on ) {
+  if (trig  > 900 && ! trigger_on ) {
+    if (debug) Serial.print("trig: "); Serial.println(trig);
+    voct_midi(CV1);
     picoDexed.keydown(pitch_in, 100);
     picoDexed.SetSustain(127);
     trigger_in = 1.0f;
@@ -690,9 +696,10 @@ void read_trigger() {
     envTimer = millis();
     env->gate(true);
     //}
-  } else if (trigger_on && trig < 500){
+  } else if (trigger_on && trig < 900){
     trigger_in = 0.0f;
     picoDexed.keyup(pitch_in);
+    //picoDexed.notesOff();
     picoDexed.SetSustain(0);
     //picoDexed.keyup(previous_pitch);
     // don't retrigger GADSR too quickly
@@ -701,8 +708,7 @@ void read_trigger() {
     env->gate(false);
     //}
     trigger_on = false;
-  } else if (trigger_on && trig > 500) {
-    //picoDexed.keyup(previous_pitch);
+  } else if (trigger_on && trig > 900) {
 
   }
 
