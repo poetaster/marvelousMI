@@ -52,13 +52,11 @@ const int gate_bar_width = 14;
 const int gate_bar_height = 4;
 
 void updateGauges() {
-  drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
-  drawCircle( ( (float) lfoShape_in / 127.f ) * 100, line_2_1.x + 16, line_2_1.y ); // morph
-  drawCircle( ( (float) lfoSpeed_in / 127.f ) * 100, line_2_2.x + 16, line_2_2.y ); // harm
-  drawCircle( ( (float) fltCutoff_in  / 127.f ) * 100, line_2_3.x + 16, line_2_3.y ); //  timbre
-  if (display_mode == 1) {
-    drawCircle( ( (float) fltReso_in / 127.f) * 100 , line_3_3.x + 16, line_3_3.y ); // position
-  }
+  drawCircle( ( (float) modulation_in / 127.f) * 100, line_1_3.x + 16, line_1_3.y ); // modwheel
+  drawCircle( ( (float) lfoShape_in / 127.f ) * 100, line_2_1.x + 16, line_2_1.y ); // lfo shape
+  drawCircle( ( (float) lfoSpeed_in / 127.f ) * 100, line_2_2.x + 16, line_2_2.y ); // lfo speed
+  drawCircle( ( (float) fltCutoff_in  / 127.f ) * 100, line_2_3.x + 16, line_2_3.y ); // flt cutoff 
+  drawCircle( ( (float) fltReso_in / 127.f) * 100 , line_3_3.x + 16, line_3_3.y ); // flt resonance
 }
 
 void displayCalibration() {
@@ -140,21 +138,21 @@ void displayMain() {
   display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
+  display.print("M");
   // morph
   display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("M");
+  display.print("LF");
   //display.print(morph_in);
   // harmonics
   display.setCursor(line_2_2.x, line_2_2.y);
-  display.print("H");
+  display.print("LS");
   //display.print(harm_in);  // user sees 1-8
   // timber
   display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("T");
+  display.print("FC");
   //display.print(timbre_in);
   display.setCursor(line_3_3.x, line_3_3.y);
-  display.print("P");
+  display.print("FR");
 
   updateGauges();
   display.display();

@@ -173,7 +173,7 @@ int8_t lfoShape_in = 0; // IN(4);
 int8_t lfoSpeed_in = 32;
 int8_t fltCutoff_in = 72;
 int8_t fltReso_in = 32;
-int8_t level_in = 64; //IN(6);
+int8_t modulation_in = 16; //IN(6);
 
 float lpg_in = 0.2f ;// IN(11);
 uint8_t pitch_in = 32.0;
@@ -220,33 +220,33 @@ const int encoderSW_pin = 28;
 // ugly, but using both ranges does not work
 // this depends on poetasters version of the arduino library
 #include "pio_encoder.h"
-PioEncoder enc2(10);//, PIO pio0); // 9/10 flipped
-PioEncoder enc3(2);//, PIO pio0);
-PioEncoder enc1(8);//, PIO pio0);
+PioEncoder encA(10);//, PIO pio0); // 9/10 flipped
+PioEncoder encB(2);//, PIO pio0);
+PioEncoder encC(8);//, PIO pio0);
 
-// PioEncoder enc4(6, PIO pio0);
+// PioEncoder encM(6, PIO pio0);
 // sadly we need a second approach.
 
 #include <RotaryEncoder.h>
 // Setup a RotaryEncoder without pio/ the meta: 36, 37 usually
 // bournes is flipped
 #if defined(BOURNES)
-RotaryEncoder enc4( 36,  37,  RotaryEncoder::LatchMode::TWO03); // bournes
+RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::TWO03); // bournes
 #else
-RotaryEncoder enc4( 36,  37,  RotaryEncoder::LatchMode::FOUR3); // mark
+RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::FOUR3); // mark
 #endif
 
-int enc1_pos_last = 0;
-int enc1_delta = 0;
-int enc2_pos_last = 0;
-int enc2_delta = 0;
-int enc3_pos_last = 0;
-int enc3_delta = 0;
-int enc4_pos_last = 0;
-int enc4_delta = 0;
+int encC_pos_last = 0;
+int encC_delta = 0;
+int encA_pos_last = 0;
+int encA_delta = 0;
+int encB_pos_last = 0;
+int encB_delta = 0;
+int encM_pos_last = 0;
+int encM_delta = 0;
 
 
-uint32_t enc1_push_millis;
+uint32_t encC_push_millis;
 uint32_t step_push_millis;
 bool encoder_held = false;
 
@@ -293,6 +293,17 @@ bool just_booting = true;
 
 //File settingsFile;
 
+// need a wrapper since we must update globals in this scope when loading programs
+void loadProgram( uint8_t program ) {
+
+  picoDexed.ProgramChange ( program );
+  picoDexed.GetVoiceName( voiceName );
+  // reset these to the stored values
+  lfoShape_in  = picoDexed.GetLFOWaveform();
+  lfoSpeed_in  = picoDexed.GetLFOSpeed();
+
+}
+
 // check all cv inputs and if none are changing,
 // return false 
 
@@ -332,18 +343,18 @@ void setup() {
   //pio_set_gpio_base(PIO pio0, 0);
   // the flips here are for bournes encoders
 #if defined(BOURNES)
-  enc1.begin();
-  enc1.flip(); 
-  enc2.begin();
-  //enc2.flip(); 
-  enc3.begin();
-  enc3.flip(); 
+  encC.begin();
+  encC.flip(); 
+  encA.begin();
+  //encA.flip(); 
+  encB.begin();
+  encB.flip(); 
 #else
   // mark
-  enc1.begin();
-  enc2.begin();
-  enc2.flip(); 
-  enc3.begin();
+  encC.begin();
+  encA.begin();
+  encA.flip(); 
+  encB.begin();
 #endif
 
   delay(100);
@@ -454,7 +465,10 @@ void setup() {
       writeInit(); // set flag for next boot
     }
   */
-
+  // load a program
+  loadProgram(0);
+  // just to here it for now
+  picoDexed.SetModWheel(16);
 }
 
 // main loop for audio rendering
@@ -598,8 +612,7 @@ void read_buttons() {
     unsigned nBank = (picoDexed.GetCurrentBank () + 1) % picoDexed.GetNumBanks();
     picoDexed.BankSelectLSB( (uint8_t) nBank );
     //BankSelectLSB only arms the bank, a ProgramChange loads the voice
-    picoDexed.ProgramChange ( (uint8_t) picoDexed.GetCurrentProgram() );
-    picoDexed.GetVoiceName(voiceName);
+    loadProgram ( (uint8_t) picoDexed.GetCurrentProgram() );
     // Save to eeprom after mute 
     // send null data for (21ms @ 48kHz)
 /*
@@ -668,6 +681,7 @@ void read_trigger() {
 
   if (trig  > 500 && ! trigger_on ) {
     picoDexed.keydown(pitch_in, 100);
+    picoDexed.SetSustain(127);
     trigger_in = 1.0f;
     trigger_on = true;
     //if (millis() - envTimer > 50) {
@@ -677,6 +691,7 @@ void read_trigger() {
   } else if (trigger_on && trig < 500){
     trigger_in = 0.0f;
     picoDexed.keyup(pitch_in);
+    picoDexed.SetSustain(0);
     //picoDexed.keyup(previous_pitch);
     // don't retrigger GADSR too quickly
     //if (millis() - envTimer > 50) {
@@ -685,7 +700,7 @@ void read_trigger() {
     //}
     trigger_on = false;
   } else if (trigger_on && trig > 500) {
-    picoDexed.keyup(previous_pitch);
+    //picoDexed.keyup(previous_pitch);
 
   }
 
@@ -701,20 +716,18 @@ void read_cv()
   int16_t timbre = avg_cv(CV5);
   fltCutoff_mod = timbre >> 6; // bitshift 12 - 6 bits
   if ( fltCutoff_mod > 1 ) {
-    turn = picoDexed.GetFilterCutoff();
-    turn = turn + fltCutoff_mod;
+    turn = fltCutoff_in + fltCutoff_mod;
     picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
   }
   // remove offset if using the diode clamp
   //fltCutoff_mod = fltCutoff_mod - 0.5;
 
-  // limit to half the value
+  //  actually set modwheel, not shape
   int16_t morph = avg_cv(CV3) ;
   lfoShape_mod = morph >> 6;
   if ( lfoShape_mod > 1 ) {
-    turn = picoDexed.GetLFOWaveform();
-    turn = turn + lfoShape_mod;
-    picoDexed.SetLFOWaveform( constrain(turn, 0, 127) );
+    turn = modulation_in + lfoShape_mod;
+    picoDexed.SetModWheel( constrain(turn, 0, 127) );
   }
   //lfoShape_mod = lfoShape_mod - 0.5f;
 
@@ -722,8 +735,7 @@ void read_cv()
   int16_t harm = avg_cv(CV4) ; // f&d noise floor
   lfoSpeed_mod = harm >> 6;
   if ( lfoSpeed_mod > 1 ) {
-    turn = picoDexed.GetLFOSpeed();
-    turn = turn + lfoSpeed_mod;
+    turn = lfoSpeed_in + lfoSpeed_mod;
     picoDexed.SetLFOSpeed( constrain(turn, 0, 127) );
   }
   //lfoSpeed_mod = lfoSpeed_mod - 0.5f;
@@ -733,8 +745,7 @@ void read_cv()
   int16_t pos = avg_cv(CV6) ; // f&d noise floor
   fltReso_mod =  pos > 6;
   if ( fltReso_mod > 1 ) {
-    turn = picoDexed.GetFilterResonance();
-    turn = turn + fltReso_mod;
+    turn = fltReso_in + fltReso_mod;
     picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
   }
 
@@ -746,110 +757,114 @@ void read_cv()
 
 void read_encoders() {
 
-  // enc4 meta is an exceptoin
-  enc4.tick();
+  // encM meta is an exceptoin
+  encM.tick();
 
   // first encoder actually, third
-  int enc1_pos = enc1.getCount() / 4;
-  if ( enc1_pos != enc1_pos_last ) {
-    enc1_delta = (enc1_pos - enc1_pos_last) ;
+  int encC_pos = encC.getCount() / 4;
+  if ( encC_pos != encC_pos_last ) {
+    encC_delta = (encC_pos - encC_pos_last) ;
   }
   // encoder 3 does double duty
-  // on timbre and position
-  if ( enc1_delta) {
+  if ( encC_delta) {
     if (calibrating) {
-      int turn = enc1_delta + octaveTotal;
+      int turn = encC_delta + octaveTotal;
       constrain(turn, 2, 10);
       octaveTotal = turn;
     }  else if (btn_b_state == 0 && display_mode == 0) {
-      uint8_t turn = applyDelta(picoDexed.GetFilterCutoff(), enc1_delta);
+      uint8_t turn = fltCutoff_in + encC_delta;
+      constrain(turn, 0, 127);
       picoDexed.SetFilterCutoff(turn);
       fltCutoff_in = turn ;
+      if (debug) Serial.print("fc: "); Serial.println(turn);
     } else if (btn_b_state == 0 && display_mode == 1) {
-      uint8_t turn = applyDelta(picoDexed.GetFilterResonance(), enc1_delta);
-      picoDexed.SetFilterCutoff(turn);
+      uint8_t turn = fltReso_in + encC_delta;
+      constrain(turn, 0, 127);
+      picoDexed.SetFilterResonance(turn);
+      if (debug) Serial.print("fr: "); Serial.println(turn);
       fltReso_in = turn;
     } else if ( btn_b_state == 1 ) {
-      float turn =  enc1_delta  + envRelease;
+      float turn =  encC_delta  + envRelease;
       constrain(turn, 1, 30);
       envRelease = turn;
       env->setReleaseRate(envRelease * SAMPLERATE);
     }
   }
-  enc1_delta = 0;
-  enc1_pos_last = enc1_pos;
+  encC_delta = 0;
+  encC_pos_last = encC_pos;
 
   // second encoder actually first
-  int enc2_pos = enc2.getCount() / 4;
-  if ( enc2_pos != enc2_pos_last ) {
-    enc2_delta = (enc2_pos - enc2_pos_last) ;
+  int encA_pos = encA.getCount() / 4;
+  if ( encA_pos != encA_pos_last ) {
+    encA_delta = (encA_pos - encA_pos_last) ;
   }
-  if (enc2_delta) {
+  if (encA_delta) {
     if (btn_b_state == 0 && display_mode == 0) {
-      uint8_t turn = applyDelta(picoDexed.GetLFOWaveform(), enc2_delta);
+      uint8_t turn = applyDelta(picoDexed.GetLFOWaveform(), encA_delta);
+      if (debug) Serial.print("form: "); Serial.println(turn);
       picoDexed.SetLFOWaveform(turn);
       lfoShape_in = turn;
     }  else if (btn_b_state == 0 && display_mode == 1) {
-      uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), enc2_delta);
+      uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), encA_delta);
+      if (debug) Serial.print("speed: "); Serial.println(turn);
       picoDexed.SetLFOSpeed(turn);
       lfoSpeed_in = turn;
     } else if (btn_b_state == 1 ) {
-      float turn = ( enc2_delta * 0.01f ) + envDecay;
+      float turn = ( encA_delta * 0.01f ) + envDecay;
       constrain(turn, 0.f, 1.0f);
       envDecay = turn;
       env->setDecayRate(envDecay * SAMPLERATE);  // .01 second
     }
   }
-  enc2_pos_last = enc2_pos;
-  enc2_delta = 0;
+  encA_pos_last = encA_pos;
+  encA_delta = 0;
 
   // third encoder, actually second
-  int enc3_pos = enc3.getCount() / 4;
-  if ( enc3_pos != enc3_pos_last ) {
-    enc3_delta = (enc3_pos - enc3_pos_last);
+  int encB_pos = encB.getCount() / 4;
+  if ( encB_pos != encB_pos_last ) {
+    encB_delta = (encB_pos - encB_pos_last);
   }
-  if (enc3_delta) {
+  if (encB_delta) {
     if (calibrating) {
-      int turn = enc3_delta + octaveOffset;
+      int turn = encB_delta + octaveOffset;
       constrain(turn, 0, 24);
       octaveOffset = turn;
     }  else if (btn_b_state == 0 && display_mode == 0) {
-      // master tune here / pitchbend range?
-      //float turn = ( enc3_delta * 0.01f ) + lfoSpeed_in;
-      //constrain(turn, 0.f, 1.0f);
-      //lfoSpeed_in = turn;
+      uint8_t turn = modulation_in + encB_delta;
+      constrain(turn, 0, 127);
+      modulation_in = turn;
+      picoDexed.SetModWheel(turn);
     } else if (btn_b_state == 0 && display_mode == 1) {
-      float turn = ( enc3_delta * 0.02f ) + global_volume;
+      float turn = ( encB_delta * 0.02f ) + global_volume;
       constrain(turn, 0.f, 1.0f);
       global_volume = turn;
     } else if (btn_b_state == 1 ) {
-      float turn = ( enc3_delta * 0.02f ) + envSustain;
+      float turn = ( encB_delta * 0.02f ) + envSustain;
       constrain(turn, 0.f, 1.0f);
       envSustain = turn;
       env->setSustainLevel(envSustain);
     }
   }
-  enc3_pos_last = enc3_pos;
-  enc3_delta = 0;
+  encB_pos_last = encB_pos;
+  encB_delta = 0;
 
 
   // meta encoder turned to cycle through voice engines
-  int enc4_pos = enc4.getPosition();
-  if ( enc4_pos != enc4_pos_last ) {
-    if (btn_c_state == 0) {
-      program_number = (int8_t) picoDexed.GetCurrentProgram() + (int8_t)enc4.getDirection();
+  int encM_pos = encM.getPosition();
+  if ( encM_pos != encM_pos_last ) {
+    if (btn_c_state == 0 && btn_b_state == 0 ) {
+      program_number = (int8_t) picoDexed.GetCurrentProgram() + (int8_t)encM.getDirection();
       constrain(program_number, 0, 31);
       picoDexed.BankSelectLSB ( (uint8_t)picoDexed.GetCurrentBank() );
-      picoDexed.ProgramChange ( (uint8_t)program_number );
-      picoDexed.GetVoiceName(voiceName);
+      loadProgram ( (uint8_t)program_number );
     } else if (btn_b_state == 1) {
-      float turn = ( (int) enc4.getDirection() * 0.08f ) + envAttack;
+      float turn = ( (int) encM.getDirection() * 0.08f ) + envAttack;
       constrain(turn, 0.f, 1.0f);
       envAttack = turn;
       env->setAttackRate(envAttack * SAMPLERATE);  // .01 second
     }
   }
-  enc4_pos_last = enc4_pos;
+  encM_pos_last = encM_pos;
 }
 
 void slideTo(float* which, float from, float to) {
