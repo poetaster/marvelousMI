@@ -51,43 +51,80 @@ const pos_t edit_text_offset = { .x = 3, .y = 22,  .str = "" };
 const int gate_bar_width = 14;
 const int gate_bar_height = 4;
 
-void updateGauges() {
+void updateModGauges()
+{
   drawCircle( ( (float) modulation_in / 127.f) * 100, line_1_3.x + 16, line_1_3.y ); // modwheel
-  drawCircle( ( (float) lfoShape_in / 127.f ) * 100, line_2_1.x + 16, line_2_1.y ); // lfo shape
+  drawCircle( ( (float) lfoShape_in / 5.f ) * 100, line_2_1.x + 16, line_2_1.y ); // lfo shape
   drawCircle( ( (float) lfoSpeed_in / 127.f ) * 100, line_2_2.x + 16, line_2_2.y ); // lfo speed
-  drawCircle( ( (float) fltCutoff_in  / 127.f ) * 100, line_2_3.x + 16, line_2_3.y ); // flt cutoff 
-  drawCircle( ( (float) fltReso_in / 127.f) * 100 , line_3_3.x + 16, line_3_3.y ); // flt resonance
 }
 
-void displayCalibration() {
+void updateFltGauges()
+{
+  drawCircle( ( (float) modulation_in / 127.f) * 100, line_1_3.x + 16, line_1_3.y ); // modwheel
+  drawCircle( ( (float) fltCutoff_in  / 127.f ) * 100, line_2_1.x + 16, line_2_1.y ); // flt cutoff 
+  drawCircle( ( (float) fltReso_in / 127.f) * 100 , line_2_2.x + 16, line_2_2.y ); // flt resonance
+}
+
+void displayModulation() 
+{
   display.clearDisplay();
   display.setFont(&Org_01);
   // // name
   display.setCursor(line_1_1.x, line_1_1.y);
-  display.print("Calibrate");
+  display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-  drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
-
-  // offset octave from 0
+  display.print("M");
+  // morph
   display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("Offset ");
-  display.print(octaveOffset);
+  display.print("W");
+  //display.print(morph_in);
+  // harmonics
+  display.setCursor(line_2_2.x, line_2_2.y);
+  display.print("S");
+  //display.print(harm_in);  // user sees 1-8
+  // timber
+  //display.setCursor(line_2_3.x, line_2_3.y);
+  //display.print("FC");
+  //display.print(timbre_in);
+  //display.setCursor(line_3_3.x, line_3_3.y);
+  //display.print("FR");
 
-  //  total number of divisions (ocatveTotal * 12)
-  display.setCursor(line_2_2.x + 16, line_2_2.y);
-  display.print("Total ");
-  display.print(octaveTotal);
-
-  // upper bounds on ADC input
-  display.setCursor(line_3_2.x, line_3_2.y);
-  display.print("High: ");
-  display.print(mapping_upper_limit, 2);
-
+  updateModGauges();
   display.display();
 }
-void displayADSR() {
+
+void displayFilter() 
+{
+  display.clearDisplay();
+  display.setFont(&Org_01);
+  // // name
+  display.setCursor(line_1_1.x, line_1_1.y);
+  display.print(voiceName);
+  // volume
+  display.setCursor(line_1_3.x, line_1_3.y);
+  display.print("M");
+  // morph
+  display.setCursor(line_2_1.x, line_2_1.y);
+  display.print("C");
+  //display.print(morph_in);
+  // harmonics
+  display.setCursor(line_2_2.x, line_2_2.y);
+  display.print("R");
+  //display.print(harm_in);  // user sees 1-8
+  // timber
+  //display.setCursor(line_2_3.x, line_2_3.y);
+  //display.print("FC");
+  //display.print(timbre_in);
+  //display.setCursor(line_3_3.x, line_3_3.y);
+  //display.print("FR");
+
+  updateFltGauges();
+  display.display();
+}
+
+void displayADSR() 
+{
   display.clearDisplay();
   display.setFont(&Org_01);
   // // name
@@ -130,43 +167,45 @@ void displayADSR() {
   display.display();
 }
 
-void displayMain() {
+void displayCalibration() 
+{
   display.clearDisplay();
   display.setFont(&Org_01);
   // // name
   display.setCursor(line_1_1.x, line_1_1.y);
-  display.print(voiceName);
+  display.print("Calibrate");
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("M");
-  // morph
-  display.setCursor(line_2_1.x, line_2_1.y);
-  display.print("LF");
-  //display.print(morph_in);
-  // harmonics
-  display.setCursor(line_2_2.x, line_2_2.y);
-  display.print("LS");
-  //display.print(harm_in);  // user sees 1-8
-  // timber
-  display.setCursor(line_2_3.x, line_2_3.y);
-  display.print("FC");
-  //display.print(timbre_in);
-  display.setCursor(line_3_3.x, line_3_3.y);
-  display.print("FR");
+  display.print("V");
+  drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
 
-  updateGauges();
+  // offset octave from 0
+  display.setCursor(line_2_1.x, line_2_1.y);
+  display.print("Offset ");
+  display.print(octaveOffset);
+
+  //  total number of divisions (ocatveTotal * 12)
+  display.setCursor(line_2_2.x + 16, line_2_2.y);
+  display.print("Total ");
+  display.print(octaveTotal);
+
+  // upper bounds on ADC input
+  display.setCursor(line_3_2.x, line_3_2.y);
+  display.print("High: ");
+  display.print(mapping_upper_limit, 2);
+
   display.display();
 }
 
-
-void displaySplash() {
+void displaySplash()
+{
   display.setRotation(2);
   display.clearDisplay();
   display.setFont(&myfont);
   display.setTextColor(WHITE, 0);
   display.drawRect(0, 0, dw - 1, dh - 1, WHITE);
   display.setCursor(18, 18);
-  display.print("Marvelous");
+  display.print("PicoDexed");
   display.display();
   delay(1500);
 }

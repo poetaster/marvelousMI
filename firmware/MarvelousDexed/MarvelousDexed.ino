@@ -539,11 +539,11 @@ void loop() {
         displayCalibration();
       } else {
         if (display_mode == 0) {
-          displayMain();
+          displayModulation();
         } else if (display_mode == 1) {
-          displayMain();
+          displayFilter();
         } else {
-          displayMain();
+          displayModulation();
         }
       }
       update_timer = now;
@@ -574,7 +574,7 @@ void read_buttons() {
   if ( btn_c.pressed() ) {
       btn_c_state = !btn_c_state;
       display_mode++;
-      if (display_mode > 2) display_mode = 1;
+      if (display_mode > 1) display_mode = 0;
   }
   // we toggle button two state for either  adsr or normal parameters
   if ( btn_b.pressed() ) {
@@ -772,17 +772,17 @@ void read_encoders() {
       constrain(turn, 2, 10);
       octaveTotal = turn;
     }  else if (btn_b_state == 0 && display_mode == 0) {
+      uint8_t turn = picoDexed.GetLFOWaveform() + encC_delta;
+      turn = turn%5;
+      if (debug) Serial.print("form: "); Serial.println(turn);
+      picoDexed.SetLFOWaveform(turn);
+      lfoShape_in = turn;
+    } else if (btn_b_state == 0 && display_mode == 1) {
       uint8_t turn = fltCutoff_in + encC_delta;
       constrain(turn, 0, 127);
       picoDexed.SetFilterCutoff(turn);
       fltCutoff_in = turn ;
       if (debug) Serial.print("fc: "); Serial.println(turn);
-    } else if (btn_b_state == 0 && display_mode == 1) {
-      uint8_t turn = fltReso_in + encC_delta;
-      constrain(turn, 0, 127);
-      picoDexed.SetFilterResonance(turn);
-      if (debug) Serial.print("fr: "); Serial.println(turn);
-      fltReso_in = turn;
     } else if ( btn_b_state == 1 ) {
       float turn =  encC_delta  + envRelease;
       constrain(turn, 1, 30);
@@ -799,12 +799,14 @@ void read_encoders() {
     encA_delta = (encA_pos - encA_pos_last) ;
   }
   if (encA_delta) {
-    if (btn_b_state == 0 && display_mode == 0) {
-      uint8_t turn = applyDelta(picoDexed.GetLFOWaveform(), encA_delta);
-      if (debug) Serial.print("form: "); Serial.println(turn);
-      picoDexed.SetLFOWaveform(turn);
-      lfoShape_in = turn;
-    }  else if (btn_b_state == 0 && display_mode == 1) {
+    // flipped as above
+    if (btn_b_state == 0 && display_mode == 1) {
+      uint8_t turn = fltReso_in + encA_delta;
+      constrain(turn, 0, 127);
+      picoDexed.SetFilterResonance(turn);
+      if (debug) Serial.print("fr: "); Serial.println(turn);
+      fltReso_in = turn;
+    }  else if (btn_b_state == 0 && display_mode == 0) {
       uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), encA_delta);
       if (debug) Serial.print("speed: "); Serial.println(turn);
       picoDexed.SetLFOSpeed(turn);
