@@ -174,6 +174,7 @@ int8_t lfoSpeed_in = 32;
 int8_t fltCutoff_in = 72;
 int8_t fltReso_in = 32;
 int8_t modulation_in = 16; //IN(6);
+int8_t algo_in; //IN(6);
 
 float lpg_in = 0.2f ;// IN(11);
 uint8_t pitch_in = 32.0;
@@ -301,6 +302,7 @@ void loadProgram( uint8_t program ) {
   // reset these to the stored values
   lfoShape_in  = picoDexed.GetLFOWaveform();
   lfoSpeed_in  = picoDexed.GetLFOSpeed();
+  algo_in = picoDexed.GetAlgorithm();
 
 }
 
@@ -760,29 +762,32 @@ void read_encoders() {
   // encM meta is an exceptoin
   encM.tick();
 
-  // first encoder actually, third
+  // C 
   int encC_pos = encC.getCount() / 4;
   if ( encC_pos != encC_pos_last ) {
     encC_delta = (encC_pos - encC_pos_last) ;
   }
-  // encoder 3 does double duty
+  // encoder C does double duty
   if ( encC_delta) {
     if (calibrating) {
       int turn = encC_delta + octaveTotal;
       constrain(turn, 2, 10);
       octaveTotal = turn;
     }  else if (btn_b_state == 0 && display_mode == 0) {
-      uint8_t turn = picoDexed.GetLFOWaveform() + encC_delta;
-      turn = turn%5;
-      if (debug) Serial.print("form: "); Serial.println(turn);
-      picoDexed.SetLFOWaveform(turn);
-      lfoShape_in = turn;
+
+      uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), encC_delta);
+      if (debug) Serial.print("speed: "); Serial.println(turn);
+      picoDexed.SetLFOSpeed(turn);
+      lfoSpeed_in = turn;
+
     } else if (btn_b_state == 0 && display_mode == 1) {
-      uint8_t turn = fltCutoff_in + encC_delta;
+
+      uint8_t turn = fltReso_in + encC_delta;
       constrain(turn, 0, 127);
-      picoDexed.SetFilterCutoff(turn);
-      fltCutoff_in = turn ;
-      if (debug) Serial.print("fc: "); Serial.println(turn);
+      picoDexed.SetFilterResonance(turn);
+      if (debug) Serial.print("fr: "); Serial.println(turn);
+      fltReso_in = turn;
+
     } else if ( btn_b_state == 1 ) {
       float turn =  encC_delta  + envRelease;
       constrain(turn, 1, 30);
@@ -793,24 +798,29 @@ void read_encoders() {
   encC_delta = 0;
   encC_pos_last = encC_pos;
 
-  // second encoder actually first
+  // A 
   int encA_pos = encA.getCount() / 4;
   if ( encA_pos != encA_pos_last ) {
     encA_delta = (encA_pos - encA_pos_last) ;
   }
   if (encA_delta) {
     // flipped as above
-    if (btn_b_state == 0 && display_mode == 1) {
-      uint8_t turn = fltReso_in + encA_delta;
+    if (btn_b_state == 0 && display_mode == 0) {
+
+      uint8_t turn = picoDexed.GetLFOWaveform() + encA_delta;
+      turn = turn%5;
+      if (debug) Serial.print("form: "); Serial.println(turn);
+      picoDexed.SetLFOWaveform(turn);
+      lfoShape_in = turn;
+
+    }  else if (btn_b_state == 0 && display_mode == 1) {
+
+      uint8_t turn = fltCutoff_in + encA_delta;
       constrain(turn, 0, 127);
-      picoDexed.SetFilterResonance(turn);
-      if (debug) Serial.print("fr: "); Serial.println(turn);
-      fltReso_in = turn;
-    }  else if (btn_b_state == 0 && display_mode == 0) {
-      uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), encA_delta);
-      if (debug) Serial.print("speed: "); Serial.println(turn);
-      picoDexed.SetLFOSpeed(turn);
-      lfoSpeed_in = turn;
+      picoDexed.SetFilterCutoff(turn);
+      fltCutoff_in = turn ;
+      if (debug) Serial.print("fc: "); Serial.println(turn);
+
     } else if (btn_b_state == 1 ) {
       float turn = ( encA_delta * 0.01f ) + envDecay;
       constrain(turn, 0.f, 1.0f);
@@ -832,14 +842,17 @@ void read_encoders() {
       constrain(turn, 0, 24);
       octaveOffset = turn;
     }  else if (btn_b_state == 0 && display_mode == 0) {
+
       uint8_t turn = modulation_in + encB_delta;
       constrain(turn, 0, 127);
       modulation_in = turn;
       picoDexed.SetModWheel(turn);
+
     } else if (btn_b_state == 0 && display_mode == 1) {
-      float turn = ( encB_delta * 0.02f ) + global_volume;
-      constrain(turn, 0.f, 1.0f);
-      global_volume = turn;
+      float turn = algo_in + encB_delta;
+      constrain(turn, 0, 31);
+      algo_in = turn;
+      picoDexed.SetAlgorithm(turn);
     } else if (btn_b_state == 1 ) {
       float turn = ( encB_delta * 0.02f ) + envSustain;
       constrain(turn, 0.f, 1.0f);

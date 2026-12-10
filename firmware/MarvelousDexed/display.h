@@ -60,7 +60,7 @@ void updateModGauges()
 
 void updateFltGauges()
 {
-  drawCircle( ( (float) modulation_in / 127.f) * 100, line_1_3.x + 16, line_1_3.y ); // modwheel
+  drawCircle( ( (float) algo_in / 31.f) * 100, line_1_3.x + 16, line_1_3.y ); // algo
   drawCircle( ( (float) fltCutoff_in  / 127.f ) * 100, line_2_1.x + 16, line_2_1.y ); // flt cutoff 
   drawCircle( ( (float) fltReso_in / 127.f) * 100 , line_2_2.x + 16, line_2_2.y ); // flt resonance
 }
@@ -103,7 +103,7 @@ void displayFilter()
   display.print(voiceName);
   // volume
   display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("M");
+  display.print("A");
   // morph
   display.setCursor(line_2_1.x, line_2_1.y);
   display.print("C");
