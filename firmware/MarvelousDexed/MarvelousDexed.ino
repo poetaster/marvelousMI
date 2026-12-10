@@ -6,7 +6,7 @@
       MIT License Copyright (c)  2020 (emilie.o.gillet@gmail.com)
 */
 
-bool debug = false;
+bool debug = true;
 
 #include <Arduino.h>
 #include <math.h>
@@ -135,14 +135,14 @@ float CV1_buffer[32];
 #define SW4 38
 
 #include <Bounce2.h>
-Bounce2::Button btn_one = Bounce2::Button();
-Bounce2::Button btn_two = Bounce2::Button();
-Bounce2::Button btn_four = Bounce2::Button();
-Bounce2::Button btn_three = Bounce2::Button();
+Bounce2::Button btn_a = Bounce2::Button();
+Bounce2::Button btn_b = Bounce2::Button();
+Bounce2::Button btn_meta = Bounce2::Button();
+Bounce2::Button btn_c = Bounce2::Button();
 
-int btn_three_state;
-int btn_two_state;
-int btn_one_state;
+int btn_c_state;
+int btn_b_state;
+int btn_a_state;
 int display_mode = 0;
 
 // Generic pin state variable
@@ -283,7 +283,7 @@ int update_interval = 30;
 int engineCount = 0;
 bool button_state = true;
 
-// last time btn_one release
+// last time btn_a release
 unsigned long btnOneLastTime = 0;
 unsigned long btnTwoLastTime = 0;
 unsigned long btnFourLastTime = 0;
@@ -393,21 +393,21 @@ void setup() {
 // SW4 38 Meta
 
 
-  btn_four.attach( SW4 , INPUT_PULLUP);
-  btn_four.interval(5);
-  btn_four.setPressedState(LOW);
+  btn_meta.attach( SW4 , INPUT_PULLUP);
+  btn_meta.interval(5);
+  btn_meta.setPressedState(LOW);
 
-  btn_one.attach( SW1 , INPUT_PULLUP);
-  btn_one.interval(5);
-  btn_one.setPressedState(LOW);
+  btn_a.attach( SW1 , INPUT_PULLUP);
+  btn_a.interval(5);
+  btn_a.setPressedState(LOW);
 
-  btn_two.attach( SW3 , INPUT_PULLUP);
-  btn_two.interval(5);
-  btn_two.setPressedState(LOW);
+  btn_b.attach( SW3 , INPUT_PULLUP);
+  btn_b.interval(5);
+  btn_b.setPressedState(LOW);
 
-  btn_three.attach( SW2 , INPUT_PULLUP);
-  btn_three.interval(5);
-  btn_three.setPressedState(LOW);
+  btn_c.attach( SW2 , INPUT_PULLUP);
+  btn_c.interval(5);
+  btn_c.setPressedState(LOW);
 
   // initialize envelope settings
   envAttack = 0.05f;
@@ -496,10 +496,10 @@ void loop() {
 
   if (! writing) { // don't do shit when eeprom is being written1.00
     // we need these on boot so the second loop can catch the startup button.
-    btn_one.update();
-    btn_two.update();
-    btn_three.update();
-    btn_four.update();
+    btn_a.update();
+    btn_b.update();
+    btn_c.update();
+    btn_meta.update();
 
     unsigned long now = millis();
 
@@ -519,7 +519,7 @@ void loop() {
 
       // display updates
 
-      if (display_mode == 2 && ! calibrating) {
+      if (btn_b_state == 1 && ! calibrating) {
         displayADSR();
       } else if (calibrating) {
         displayCalibration();
@@ -552,41 +552,41 @@ void read_buttons() {
 
   bool doublePressMode = false;
   bool longPress = false;
-  int oneState = btn_one.read();
-  int twoState = btn_two.read();
-  int fourState = btn_four.read();
+  int oneState = btn_a.read();
+  int twoState = btn_b.read();
+  int fourState = btn_meta.read();
 
   // we toggle button three for either position or timber encoder action
-  if ( btn_three.pressed() ) {
-      btn_three_state = !btn_three_state;
+  if ( btn_c.pressed() ) {
+      btn_c_state = !btn_c_state;
       display_mode++;
       if (display_mode > 2) display_mode = 1;
   }
   // we toggle button two state for either  adsr or normal parameters
-  if ( btn_two.pressed() ) {
-      btn_two_state = !btn_two_state;
+  if ( btn_b.pressed() ) {
+      btn_b_state = !btn_b_state;
   }
-  if ( btn_one.pressed() ) {
+  if ( btn_a.pressed() ) {
     just_booting = false;
   }
 
   // if button one was held for more than 300 millis go to calibration
   // the just booting doesn't actually play a role here. TO-DO
 
-  if ( btn_one.rose() && ! just_booting ) {
-    btnOneLastTime = btn_one.previousDuration();
+  if ( btn_a.rose() && ! just_booting ) {
+    btnOneLastTime = btn_a.previousDuration();
     if ( btnOneLastTime > 350 ) {
       // toggle calibration
       calibrating = ! calibrating;
       longPress = true;
     } else if (btnOneLastTime < 350 ) {
-      btn_one_state = !btn_one_state;
+      btn_a_state = !btn_a_state;
       longPress = false;
     }
   }
 
   // meta button pressed to cycle through banks
-  if (btn_four.rose()) {
+  if (btn_meta.rose()) {
     // save our last settings on meta button
     saved_morph = lfoShape_in;
     saved_timbre = fltCutoff_in;
@@ -599,7 +599,7 @@ void read_buttons() {
     picoDexed.BankSelectLSB( (uint8_t) nBank );
     //BankSelectLSB only arms the bank, a ProgramChange loads the voice
     picoDexed.ProgramChange ( (uint8_t) picoDexed.GetCurrentProgram() );
-
+    picoDexed.GetVoiceName(voiceName);
     // Save to eeprom after mute 
     // send null data for (21ms @ 48kHz)
 /*
@@ -654,7 +654,6 @@ void voct_midi(int cv_in) {
 
   // this is a temporary move to get around clicking on trigger + note cv in
   if (pitch != previous_pitch) {
-    picoDexed.keyup(previous_pitch);
     previous_pitch = pitch;
     // this is the plaits version
 
@@ -677,40 +676,67 @@ void read_trigger() {
     //}
   } else if (trigger_on && trig < 500){
     trigger_in = 0.0f;
+    picoDexed.keyup(pitch_in);
+    //picoDexed.keyup(previous_pitch);
     // don't retrigger GADSR too quickly
     //if (millis() - envTimer > 50) {
     envTimer = 0;
     env->gate(false);
     //}
     trigger_on = false;
+  } else if (trigger_on && trig > 500) {
+    picoDexed.keyup(previous_pitch);
+
   }
 
 }
 
-void read_cv() {
+void read_cv() 
+{
   // CV updates
   // braids wants 0 - 32767, plaits 0-1
+  uint8_t turn;
 
   //plaits and rings cv
   int16_t timbre = avg_cv(CV5);
   fltCutoff_mod = timbre >> 6; // bitshift 12 - 6 bits
+  if ( fltCutoff_mod > 1 ) {
+    turn = picoDexed.GetFilterCutoff();
+    turn = turn + fltCutoff_mod;
+    picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
+  }
   // remove offset if using the diode clamp
   //fltCutoff_mod = fltCutoff_mod - 0.5;
 
   // limit to half the value
   int16_t morph = avg_cv(CV3) ;
   lfoShape_mod = morph >> 6;
+  if ( lfoShape_mod > 1 ) {
+    turn = picoDexed.GetLFOWaveform();
+    turn = turn + lfoShape_mod;
+    picoDexed.SetLFOWaveform( constrain(turn, 0, 127) );
+  }
   //lfoShape_mod = lfoShape_mod - 0.5f;
 
   // don't remember if this was important
   int16_t harm = avg_cv(CV4) ; // f&d noise floor
   lfoSpeed_mod = harm >> 6;
+  if ( lfoSpeed_mod > 1 ) {
+    turn = picoDexed.GetLFOSpeed();
+    turn = turn + lfoSpeed_mod;
+    picoDexed.SetLFOSpeed( constrain(turn, 0, 127) );
+  }
   //lfoSpeed_mod = lfoSpeed_mod - 0.5f;
   //lfoSpeed_mod = mapf (  harm, 5.0f, 4090.0f, 0.00f, 0.60f);
 
   // don't remember if this was important
   int16_t pos = avg_cv(CV6) ; // f&d noise floor
   fltReso_mod =  pos > 6;
+  if ( fltReso_mod > 1 ) {
+    turn = picoDexed.GetFilterResonance();
+    turn = turn + fltReso_mod;
+    picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
+  }
 
   // plaits
   //int16_t lpgColor =  avg_cv(CV5);
@@ -735,15 +761,15 @@ void read_encoders() {
       int turn = enc1_delta + octaveTotal;
       constrain(turn, 2, 10);
       octaveTotal = turn;
-    }  else if (btn_two_state == 0 && display_mode == 0) {
+    }  else if (btn_b_state == 0 && display_mode == 0) {
       uint8_t turn = applyDelta(picoDexed.GetFilterCutoff(), enc1_delta);
       picoDexed.SetFilterCutoff(turn);
       fltCutoff_in = turn ;
-    } else if (btn_two_state == 0 && display_mode == 1) {
+    } else if (btn_b_state == 0 && display_mode == 1) {
       uint8_t turn = applyDelta(picoDexed.GetFilterResonance(), enc1_delta);
       picoDexed.SetFilterCutoff(turn);
       fltReso_in = turn;
-    } else if ( btn_two_state == 1 ) {
+    } else if ( btn_b_state == 1 ) {
       float turn =  enc1_delta  + envRelease;
       constrain(turn, 1, 30);
       envRelease = turn;
@@ -759,15 +785,15 @@ void read_encoders() {
     enc2_delta = (enc2_pos - enc2_pos_last) ;
   }
   if (enc2_delta) {
-    if (btn_two_state == 0 && display_mode == 0) {
+    if (btn_b_state == 0 && display_mode == 0) {
       uint8_t turn = applyDelta(picoDexed.GetLFOWaveform(), enc2_delta);
       picoDexed.SetLFOWaveform(turn);
       lfoShape_in = turn;
-    }  else if (btn_two_state == 0 && display_mode == 1) {
+    }  else if (btn_b_state == 0 && display_mode == 1) {
       uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), enc2_delta);
       picoDexed.SetLFOSpeed(turn);
       lfoSpeed_in = turn;
-    } else if (btn_two_state == 1 ) {
+    } else if (btn_b_state == 1 ) {
       float turn = ( enc2_delta * 0.01f ) + envDecay;
       constrain(turn, 0.f, 1.0f);
       envDecay = turn;
@@ -787,16 +813,16 @@ void read_encoders() {
       int turn = enc3_delta + octaveOffset;
       constrain(turn, 0, 24);
       octaveOffset = turn;
-    }  else if (btn_two_state == 0 && display_mode == 0) {
+    }  else if (btn_b_state == 0 && display_mode == 0) {
       // master tune here / pitchbend range?
       //float turn = ( enc3_delta * 0.01f ) + lfoSpeed_in;
       //constrain(turn, 0.f, 1.0f);
       //lfoSpeed_in = turn;
-    } else if (btn_two_state == 0 && display_mode == 1) {
+    } else if (btn_b_state == 0 && display_mode == 1) {
       float turn = ( enc3_delta * 0.02f ) + global_volume;
       constrain(turn, 0.f, 1.0f);
       global_volume = turn;
-    } else if (btn_two_state == 1 ) {
+    } else if (btn_b_state == 1 ) {
       float turn = ( enc3_delta * 0.02f ) + envSustain;
       constrain(turn, 0.f, 1.0f);
       envSustain = turn;
@@ -810,12 +836,13 @@ void read_encoders() {
   // meta encoder turned to cycle through voice engines
   int enc4_pos = enc4.getPosition();
   if ( enc4_pos != enc4_pos_last ) {
-    if (btn_three_state == 0) {
+    if (btn_c_state == 0) {
       program_number = (int8_t) picoDexed.GetCurrentProgram() + (int8_t)enc4.getDirection();
       constrain(program_number, 0, 31);
       picoDexed.BankSelectLSB ( (uint8_t)picoDexed.GetCurrentBank() );
       picoDexed.ProgramChange ( (uint8_t)program_number );
-    } else if (btn_two_state == 1) {
+      picoDexed.GetVoiceName(voiceName);
+    } else if (btn_b_state == 1) {
       float turn = ( (int) enc4.getDirection() * 0.08f ) + envAttack;
       constrain(turn, 0.f, 1.0f);
       envAttack = turn;
