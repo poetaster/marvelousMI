@@ -112,6 +112,9 @@ float volts_per_octave = 0.54;
 float mapping_upper_limit = 4095; //60.0f; //(max_voltage_of_adc / voltage_division_ratio) * notes_per_octave * volts_per_octave;
 float mapping_lower_limit = 0; //36.0f;
 
+//int mapping_upper_limit = 4095; // raw ADC value at the top of the CV1 range (max 4095)
+//int mapping_lower_limit = 0;
+
 
 // trigger is on gp0
 
@@ -202,6 +205,33 @@ int8_t decay_in = 0.5f; // IN(10);
 int8_t fltReso_mod = 64;
 
 bool trigger_on = false;
+
+// --- note stack: accumulate up to TRIGGER_MAX_NOTES while the trigger is held ---
+#define TRIGGER_MAX_NOTES 8
+static uint8_t noteStack[TRIGGER_MAX_NOTES]; // index 0 = oldest, last = newest
+static uint8_t noteCount = 0;                // 0..TRIGGER_MAX_NOTES
+
+// Add note; if full, evict & return the oldest or 255 for none
+static uint8_t notePush(uint8_t pitch) 
+{
+  uint8_t evicted = 255;
+  if (noteCount >= TRIGGER_MAX_NOTES) {
+    evicted = noteStack[0];
+    for (uint8_t i = 0; i + 1 < TRIGGER_MAX_NOTES; i++) noteStack[i] = noteStack[i + 1];
+  } else {
+    noteCount++;
+  }
+  noteStack[noteCount - 1] = pitch;
+  return evicted;
+}
+static void noteClear(void) { noteCount = 0; }
+
+// True if this pitch is sounding
+static bool noteInStack(uint8_t pitch) 
+{
+  for (uint8_t i = 0; i < noteCount; i++) if (noteStack[i] == pitch) return true;
+  return false;
+}
 
 // midi related functions
 #include "Midier.h"
@@ -340,6 +370,7 @@ void setup() {
   }
   // initialize picoDexed to get an initial voice loaded
   picoDexed.Init();
+  picoDexed.SetSustain(0); // keep the sustain pedal OFF so keyup() actually releases notes
 
   // start encoders MUST be first because of PIO init?
   //pio_set_gpio_base(PIO pio1, 16); this fails, do it in begin.
@@ -656,20 +687,23 @@ void voct_midi(int cv_in) {
   //val = analogRead(cv_in); // read the A/D a few times and average for a more stable value
   for (int j = 0; j < 5; ++j) val += analogRead(cv_in); // read the A/D a few times and average for a more stable value
   val = val / 5;
-  if (calibrating) {
+  if (calibrating && val >= 200) { 
     mapping_upper_limit = val;
   }
 
   int delta = abs(voltage -val);
   int variance =  4; //mapping_upper_limit / ( (  octaveTotal * 12 )  - 10 );
+  //if (debug) Serial.printf("V val=%d last=%d d=%d gate=%d\n", val, voltage, delta, (delta>variance)?1:0);
 
   if (delta > variance) {
     pitch = map( val, 0, mapping_upper_limit, 24, ( octaveTotal * 12) ); // convert pitch CV data value to a MIDI note number
     voltage = val;
     pitch = pitch+octaveOffset;
+    constrain(pitch, 0, 127);
+    if (debug) Serial.printf("cv: raw=%d limit=%d note=%d\n", val, mapping_upper_limit, (int)pitch);
   }
 
-  pitch_in = pitch;
+  pitch_in = (int)pitch;
 
   // this is a temporary move to get around clicking on trigger + note cv in
   if (pitch != previous_pitch) {
@@ -686,30 +720,47 @@ void read_trigger() {
   trig = trig / 5 ;
 
   if (trig  > 900 && ! trigger_on ) {
+    // trigger rising start a new phrase
+
     if (debug) Serial.print("trig: "); Serial.println(trig);
+    noteClear();
     voct_midi(CV1);
-    picoDexed.keydown(pitch_in, 100);
-    picoDexed.SetSustain(127);
+    uint8_t p = pitch_in;
+    notePush(p);
+    picoDexed.keydown(p, 100);
     trigger_in = 1.0f;
     trigger_on = true;
     //if (millis() - envTimer > 50) {
     envTimer = millis();
     env->gate(true);
     //}
-  } else if (trigger_on && trig < 900){
+  } else if (trigger_on && trig > 700) {
+    // trigger held: accumulate notes 
+
+    voct_midi(CV1); // pitch_in only changes when CV1 moves > variance
+    uint8_t p = pitch_in;
+    //if (debug) Serial.printf("H p=%d ins=%d n=%d\n", p, noteInStack(p)?1:0, noteCount);
+    if (noteInStack(p)) {
+      return; // this pitch is already sounding -> nothing new to add
+    }
+    uint8_t evicted = notePush(p); // evicts the oldest when at TRIGGER_MAX_NOTES
+    picoDexed.keydown(p, 100);
+    if (debug) Serial.printf("add: note=%d stack=%d evict=%d\n", p, noteCount, (int)evicted);
+    if (evicted != 255) {
+      picoDexed.keyup(evicted); // oldest "falls off" -> send note off
+    }
+  } else if (trigger_on && trig <= 700){
+    // trigger falling: release all accumulated notes
     trigger_in = 0.0f;
-    picoDexed.keyup(pitch_in);
-    //picoDexed.notesOff();
-    picoDexed.SetSustain(0);
-    //picoDexed.keyup(previous_pitch);
-    // don't retrigger GADSR too quickly
-    //if (millis() - envTimer > 50) {
+    for (uint8_t i = 0; i < noteCount; i++) {
+      picoDexed.keyup(noteStack[i]);
+    }
+    // one-shot alternative: picoDexed.notesOff();
+    noteClear();
     envTimer = 0;
     env->gate(false);
     //}
     trigger_on = false;
-  } else if (trigger_on && trig > 900) {
-
   }
 
 }
