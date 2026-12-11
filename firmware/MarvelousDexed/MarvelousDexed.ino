@@ -195,6 +195,8 @@ int8_t saved_fltReso = fltReso_in;
 int8_t saved_level = 1.0f;
 int8_t saved_prog = 0;
 int8_t saved_bank = 0;
+int8_t saved_algo = 0;
+int8_t saved_modulation = 0;
 
 // persist global
 int8_t fm_mod = 0.0f ; //IN(7);
@@ -227,8 +229,7 @@ static uint8_t notePush(uint8_t pitch)
 static void noteClear(void) { noteCount = 0; }
 
 // True if this pitch is sounding
-static bool noteInStack(uint8_t pitch) 
-{
+static bool noteInStack(uint8_t pitch) {
   for (uint8_t i = 0; i < noteCount; i++) if (noteStack[i] == pitch) return true;
   return false;
 }
@@ -247,7 +248,7 @@ const int encoderSW_pin = 28;
 
 // encoder related // 2,3 8,9
 // define bournes here for the two variants, one with ec11 and one with bournes
-#define BOURNES 1
+//#define BOURNES 1
 
 // ugly, but using both ranges does not work
 // this depends on poetasters version of the arduino library
@@ -265,7 +266,7 @@ PioEncoder encC(8);//, PIO pio0);
 #if defined(BOURNES)
 RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::TWO03); // bournes
 #else
-RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::FOUR3); // mark
+RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::TWO03); // mark
 #endif
 
 int encC_pos_last = 0;
@@ -389,6 +390,7 @@ void setup() {
   encA.begin();
   encA.flip(); 
   encB.begin();
+  encB.flip(); 
 #endif
 
   delay(100);
@@ -503,6 +505,7 @@ void setup() {
   loadProgram(0);
   // just to here it for now
   picoDexed.SetModWheel(16);
+  picoDexed.SetVolume(127);
 }
 
 // main loop for audio rendering
@@ -514,7 +517,7 @@ void loop1() {
       static int16_t smp[kBlockSize];
       CPicoDexed::SampleCallback(smp, kBlockSize);     // render mono 
       for (size_t i = 0; i < kBlockSize; i++)
-        DAC.write16(smp[i], smp[i]);
+        DAC.write16( (int16_t) smp[i] * 2, (int16_t) smp[i] * 2);
       /*
       if (program_number == 0) {
         updatePlaitsAudio();
@@ -589,12 +592,14 @@ void loop() {
  *  set the globals to values from last saved voice parameters
  */
 void setVoiceParameters(){
-    program_number = saved_prog; // engine_in % 17;
-    bank_number = saved_bank; // engine_in % 17;
+    program_number = saved_prog;
+    bank_number = saved_bank;
     lfoShape_in = saved_lfoShape;
     fltCutoff_in = saved_fltCutoff;
     lfoSpeed_in = saved_lfoSpeed;
     fltReso_in = saved_fltReso;
+    algo_in = saved_algo;
+    modulation_in = saved_modulation;
 }
 
 void read_buttons() {
@@ -721,7 +726,7 @@ void read_trigger() {
 
   if (trig  > 900 && ! trigger_on ) {
     // trigger rising start a new phrase
-
+    // we're collecting notes while trigger is on
     if (debug) Serial.print("trig: "); Serial.println(trig);
     noteClear();
     voct_midi(CV1);
@@ -737,6 +742,7 @@ void read_trigger() {
   } else if (trigger_on && trig > 700) {
     // trigger held: accumulate notes 
 
+    picoDexed.SetSustain(0); // keep the sustain pedal OFF so keyup() actually releases notes
     voct_midi(CV1); // pitch_in only changes when CV1 moves > variance
     uint8_t p = pitch_in;
     //if (debug) Serial.printf("H p=%d ins=%d n=%d\n", p, noteInStack(p)?1:0, noteCount);
@@ -749,6 +755,7 @@ void read_trigger() {
     if (evicted != 255) {
       picoDexed.keyup(evicted); // oldest "falls off" -> send note off
     }
+    picoDexed.SetSustain(127); // back on after eject
   } else if (trigger_on && trig <= 700){
     // trigger falling: release all accumulated notes
     trigger_in = 0.0f;
@@ -757,6 +764,7 @@ void read_trigger() {
     }
     // one-shot alternative: picoDexed.notesOff();
     noteClear();
+    picoDexed.SetSustain(0); // back on after eject
     envTimer = 0;
     env->gate(false);
     //}

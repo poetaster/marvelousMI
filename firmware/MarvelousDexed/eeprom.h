@@ -1,40 +1,35 @@
 /* EEPROM  mostly from modulove A-RYTH-MATIK
 */
 #define EEPROM_START_ADDRESS 30
-#define NUM_PRESETS 1
+#define NUM_PRESETS 10
 #define CONFIG_SIZE (sizeof(ConfigSlot))
 #define LAST_USED_SLOT_ADDRESS (EEPROM_START_ADDRESS + NUM_PRESETS * CONFIG_SIZE)
 
 // we have 1 preset progmem and save altered/new settings to eeprom slots
 
 struct ConfigSlot {
-
-  byte plaits[8];
-  byte rings[8];
-  byte braids[8];
-  byte clouds[8];
+  byte voicep[8];
   byte adsr[4];
   byte cvinit[3];
   int tempo;                      // Tempo for the preset
   bool internalClock;             // Clock source state
   byte globalVolume;              // Global volume
-  byte selectedPreset;            // last used preset / slot > 10 is an eeprom slot
-  byte voiceNumber;               // last used preset / slot > 10 is an eeprom slot
+  byte program_number;            // dexed program 0 -31 
+  byte bank_number;               // dexed bank 0 - 35
 };
-
+  // last used preset / slot > 10 is an eeprom slot
+// voicep , adsr, mapping, tempo, clock, vol, prog, bank
 const ConfigSlot defaultSlots[NUM_PRESETS] = PROGMEM {
-  {
-    { 127, 127, 127, 127, 127, 127, 0, 0 },  //plaits
-    { 127, 127, 127, 127, 127, 127, 0, 0 },  //rings
-    { 127, 127, 127, 127, 127, 127, 0, 0 },  //braids
-    { 127, 127, 127, 127, 127, 127, 0, 0 },  //clouds
-    { 13, 77, 5, 204 },                      //adsr
-    { 255, 0, 10 },                          //mapping_upper_limit, octaveOffset, octaveTotal
-    120,
-    0 ,
-    168 ,                                    // Global volume
-    0 ,
-    0 }
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  0 ,  0 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  2 ,  2 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  3 ,  3 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  4 ,  4 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  5 ,  5 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  6 ,  6 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  7 ,  7 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  8 ,  8 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  9 ,  9 },
+  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 , 10 , 10 },
 };
 
 ConfigSlot memorySlots[NUM_PRESETS], currentConfig;
@@ -43,13 +38,19 @@ float eeprom_error = 0.0f;
 uint8_t internalClock = 0;
 bool offset_buf[8][16];  //offset buffer , Stores the offset result
 
-// selected_preset = (selected_preset + increment + sizeof(defaultSlots) / sizeof(ConfigSlot)) % (sizeof(defaultSlots) / sizeof(ConfigSlot));
+// program_number = (program_number + increment + sizeof(defaultSlots) / sizeof(ConfigSlot)) % (sizeof(defaultSlots) / sizeof(ConfigSlot));
 
-// persist global
-//float fm_mod = 0.0f ; //IN(7);
-//float decay_in = 0.5f; // IN(10);
-//float lpg_in = 0.2f ;// IN(11);
-//float pitch_in = 32.0f;
+/* persist global
+    program_number = saved_prog;
+    bank_number = saved_bank;
+
+    lfoShape_in = saved_lfoShape;
+    fltCutoff_in = saved_fltCutoff;
+    lfoSpeed_in = saved_lfoSpeed;
+    fltReso_in = saved_fltReso;
+    algo_in = saved_algo;
+    modulation_in = saved_modulation;
+*/
 
 uint8_t floatToU8(float value) {
     // Clamp the value to [0, 1] to ensure it's within the normalized range
@@ -64,8 +65,9 @@ float u8ToFloat(uint8_t value) {
 void updateSlot() {
     // globals
 
-    currentConfig.voiceNumber = voice_number;  // which engine
-    currentConfig.globalVolume = floatToU8(global_volume);  // global volume
+    currentConfig.bank_number = bank_number;
+    currentConfig.program_number = program_number;
+    currentConfig.globalVolume = floatToU8(global_volume); 
 
     // adsr
     currentConfig.adsr[0] = floatToU8(envAttack);
@@ -73,34 +75,12 @@ void updateSlot() {
     currentConfig.adsr[2] = envRelease;
     currentConfig.adsr[3] = floatToU8(envSustain );
 
-    // voices
-    currentConfig.plaits[0] = floatToU8(plaits_morph );
-    currentConfig.plaits[1] = floatToU8(plaits_harm );
-    currentConfig.plaits[2] = floatToU8(plaits_timbre );
-    currentConfig.plaits[3] = floatToU8(plaits_position );
-    currentConfig.plaits[4] = floatToU8(plaits_level );
-    currentConfig.plaits[5] = plaits_engine;
-
-    currentConfig.rings[0] = floatToU8(rings_morph );
-    currentConfig.rings[1] = floatToU8(rings_harm );
-    currentConfig.rings[2] = floatToU8(rings_timbre );
-    currentConfig.rings[3] = floatToU8(rings_position );
-    currentConfig.rings[4] = floatToU8(rings_level );
-    currentConfig.rings[5] = rings_engine;
-
-    currentConfig.braids[0] = floatToU8(braids_morph );
-    currentConfig.braids[1] = floatToU8(braids_harm );
-    currentConfig.braids[2] = floatToU8(braids_timbre );
-    currentConfig.braids[3] = floatToU8(braids_position );
-    currentConfig.braids[4] = floatToU8(braids_level );
-    currentConfig.braids[5] = braids_engine;
-
-    currentConfig.clouds[0] = floatToU8(clouds_morph );
-    currentConfig.clouds[1] = floatToU8(clouds_harm );
-    currentConfig.clouds[2] = floatToU8(clouds_timbre );
-    currentConfig.clouds[3] = floatToU8(clouds_position );
-    currentConfig.clouds[4] = floatToU8(clouds_level );
-    currentConfig.clouds[5] = clouds_engine;
+    currentConfig.voicep[0] = saved_lfoShape;
+    currentConfig.voicep[1] = saved_lfoSpeed;
+    currentConfig.voicep[2] = saved_fltCutoff;
+    currentConfig.voicep[3] = saved_fltReso;
+    currentConfig.voicep[4] = saved_algo;
+    currentConfig.voicep[5] = saved_modulation;
 
     // cv calibration
     currentConfig.cvinit[0] = (byte) map(mapping_upper_limit, 0,4095, 0, 255);
@@ -111,7 +91,8 @@ void updateSlot() {
 
 void updateValues(){
 
-    voice_number = currentConfig.voiceNumber;
+    bank_number = currentConfig.bank_number;
+    program_number = currentConfig.program_number;
     global_volume = u8ToFloat(currentConfig.globalVolume);
 
     // cv calibration
@@ -131,33 +112,12 @@ void updateValues(){
     env->setSustainLevel(envSustain);
 
     // voices
-    plaits_morph = u8ToFloat(currentConfig.plaits[0]);
-    plaits_harm  = u8ToFloat(currentConfig.plaits[1]);
-    plaits_timbre = u8ToFloat(currentConfig.plaits[2]);
-    plaits_position = u8ToFloat(currentConfig.plaits[3]);
-    plaits_level = u8ToFloat(currentConfig.plaits[4]);
-    plaits_engine = currentConfig.plaits[5] ;
-
-    rings_morph = u8ToFloat(currentConfig.rings[0]);
-    rings_harm  = u8ToFloat(currentConfig.rings[1]);
-    rings_timbre = u8ToFloat(currentConfig.rings[2]);
-    rings_position = u8ToFloat(currentConfig.rings[3]);
-    rings_level = u8ToFloat(currentConfig.rings[4]);
-    rings_engine = currentConfig.rings[5];
-
-    braids_morph = u8ToFloat(currentConfig.braids[0]);
-    braids_harm = u8ToFloat(currentConfig.braids[1]);
-    braids_timbre = u8ToFloat(currentConfig.braids[2]);
-    braids_position = u8ToFloat(currentConfig.braids[3]);
-    braids_level = u8ToFloat(currentConfig.braids[4]);
-    braids_engine = currentConfig.braids[5];
-
-    clouds_morph = u8ToFloat(currentConfig.clouds[0]);
-    clouds_harm = u8ToFloat(currentConfig.clouds[1]);
-    clouds_timbre = u8ToFloat(currentConfig.clouds[2]);
-    clouds_position = u8ToFloat(currentConfig.clouds[3]);
-    clouds_level = u8ToFloat(currentConfig.clouds[4]);
-    clouds_engine = currentConfig.clouds[5];
+    saved_lfoShape currentConfig.voicep[0];
+    saved_lfoSpeed  = currentConfig.voicep[1];
+    saved_fltCutoff = currentConfig.voicep[2];
+    saved_fltReso = currentConfig.voicep[3];
+    saved_algo = Config.voicep[4];
+    saved_modulaltion = currentConfig.voicep[5] ;
 
     // set globals from current voice parameters
     setVoiceParameters();
@@ -167,9 +127,9 @@ void updateValues(){
 
 void loadLastPreset() {
   uint8_t baseAddress = 30;
-  selected_preset = EEPROM.read(baseAddress);
+  program_number = EEPROM.read(baseAddress);
   if (debug) Serial.print("Last preset: ");
-  if (debug) Serial.println(selected_preset);
+  if (debug) Serial.println(program_number);
 }
 
 /* loadInit is a function to retrieve the init digit
@@ -179,7 +139,7 @@ void loadInit() {
   uint8_t baseAddress = 20;
   device_initialized = EEPROM.read(baseAddress);
   if (debug) Serial.print("Last preset: ");
-  if (debug) Serial.println(selected_preset);
+  if (debug) Serial.println(program_number);
 }
 
 /* writeInit is a function to set the init digit
@@ -203,7 +163,8 @@ void saveToEEPROM(int slot) {
     updateSlot();
     currentConfig.tempo = bpm;
     //currentConfig.internalClock = internalClock;
-    currentConfig.selectedPreset = selected_preset;
+    currentConfig.program_number = program_number;
+    currentConfig.bank_number = bank_number;
     EEPROM.put(baseAddress, currentConfig);
   } else {
     // Handle error
@@ -226,7 +187,7 @@ void saveToEEPROM(int slot) {
 */
 void initializeEEPROM() {
   //ConfigSlot conf;
-  // only using one for now
+  // only using voicep for now
   currentConfig = defaultSlots[0];
   memorySlots[0] = defaultSlots[0];
   saveToEEPROM(0);
@@ -244,7 +205,7 @@ void initializeEEPROM() {
    On device start we read all eeprom slots to be able to access them without recourse to eeprom
 */
 void loadMemorySlots() {
-  // only ONE
+  // only one
   int slot = 0;
 
   //for (uint8_t slot = 0; slot < 8; slot++) {
@@ -261,48 +222,52 @@ void loadMemorySlots() {
       return;
     }
   //}
-
 }
 
 /* 
  * unused
 */
 
-void loadDefaultConfig(ConfigSlot *config, int index) {
+void loadDefaultConfig(ConfigSlot *config, int index) 
+{
 // Loading ConfigSlot from PROGMEM
   if (index >= NUM_PRESETS) index = 0;
   memcpy_P(config, &defaultSlots[index], sizeof(ConfigSlot));
 
 }
 
-void loadFromPreset(int preset) {
+void loadFromPreset(int preset) 
+{
   if (preset >= sizeof(defaultSlots) / sizeof(ConfigSlot)) preset = 0;
   loadDefaultConfig(&currentConfig, preset);
   bpm = currentConfig.tempo;
   internalClock = currentConfig.internalClock;
   if (debug) Serial.println(bpm);
-  selected_preset = preset;
+  program_number = preset;
 }
 
 // Loading ConfigSlot from memorySlots
-void loadMemoryConfig(ConfigSlot *config, int index) {
+void loadMemoryConfig(ConfigSlot *config, int index) 
+{
   if (index >= NUM_PRESETS) index = 0;
   memcpy(config, &memorySlots[index], sizeof(ConfigSlot));
 }
 
-void loadFromMemorySlot(int preset) {
+void loadFromMemorySlot(int preset) 
+{
   if (preset >= sizeof(memorySlots) / sizeof(ConfigSlot)) preset = 0;
   //loadMemoryConfig(&currentConfig, preset);
   currentConfig = memorySlots[preset];
   bpm = currentConfig.tempo;
-  selected_preset = preset;
+  program_number = preset;
   internalClock = currentConfig.internalClock;
   // now load them
   updateValues();
 
 }
 
-void loadMemorySlotDefaults() {
+void loadMemorySlotDefaults() 
+{
   for (uint8_t i = 0; i < 8; i++) {
     //memorySlots[i] = defaultSlots[i];
     memcpy_P(&memorySlots[i], &defaultSlots[i], sizeof(ConfigSlot));
@@ -322,7 +287,7 @@ void loadFromEEPROM(int slot) {
     EEPROM.get(baseAddress, currentConfig);
     bpm = currentConfig.tempo;
     internalClock = currentConfig.internalClock;
-    //selected_preset = currentConfig.selectedPreset;
+    //program_number = currentConfig.program_number;
     if (debug) Serial.println(bpm);
     //period = 60000 / bpm / 4;  // Update period with loaded tempo
     //setup_complete = true;
@@ -335,6 +300,7 @@ void loadFromEEPROM(int slot) {
   }
 }
 
+// not used?
 void initializeCurrentConfig(bool loadDefaults = false) {
   if (loadDefaults) {
     // Load default configuration from PROGMEM
@@ -345,9 +311,9 @@ void initializeCurrentConfig(bool loadDefaults = false) {
     EEPROM.get(baseAddress, currentConfig);
     bpm = currentConfig.tempo;                     // Load tempo
     internalClock = currentConfig.internalClock;     // Load clock state
-    selected_preset = currentConfig.selectedPreset;  // Load last used preset
-    if (selected_preset < NUM_PRESETS) {             // we use overflow to determine if we're in eeprom
-      loadFromPreset(selected_preset);
+    program_number = currentConfig.program_number;  // Load last used preset
+    if (program_number < NUM_PRESETS) {             // we use overflow to determine if we're in eeprom
+      loadFromPreset(program_number);
     } else {
       loadFromEEPROM(1);
     }
