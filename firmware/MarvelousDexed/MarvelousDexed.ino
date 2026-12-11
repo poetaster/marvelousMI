@@ -192,15 +192,6 @@ int8_t save_preset;
 bool loadSave ;
 bool loading;
 
-// persist bytes?
-int8_t saved_lfoShape = lfoShape_in;
-int8_t saved_lfoSpeed = lfoSpeed_in;
-int8_t saved_fltCutoff = fltCutoff_in;
-int8_t saved_fltReso = fltReso_in;
-int8_t saved_algo = 0;
-int8_t saved_modulation = 0;
-int8_t saved_level = 1.0f; // deprecated?
-
 // persist global
 int8_t fm_mod = 0 ; //IN(7);
 int8_t fltCutoff_mod = 0; //IN(8);
@@ -488,7 +479,7 @@ void setup() {
     delay(150);
 
     loadInit();
-    if (device_initialized == 3 ) {
+    if (device_initialized == 7 ) {
       // only one for now 
       //loadLastPreset(); // sets selected_preset from base eeprom save point
       loadMemorySlots();
@@ -589,19 +580,6 @@ void loop() {
   }
 }
 
-/*
- *  set the globals to values from last saved/retrieved voice parameters
-   DEFUNCT? set in eeprom function
- */
-void setVoiceParameters(){
-    lfoShape_in = saved_lfoShape;
-    fltCutoff_in = saved_fltCutoff;
-    lfoSpeed_in = saved_lfoSpeed;
-    fltReso_in = saved_fltReso;
-    algo_in = saved_algo;
-    modulation_in = saved_modulation;
-}
-
 void read_buttons() {
 
   bool doublePressMode = false;
@@ -666,7 +644,6 @@ void read_buttons() {
         delay(21);
 
         saveToEEPROM(0);
-        setVoiceParameters();
 
         delay(1);
         digitalWrite(47, LOW);
@@ -933,7 +910,7 @@ void read_encoders() {
       env->setSustainLevel(envSustain);
     } else if (display_mode == 2) {
       selected_preset = selected_preset + encB_delta;
-      constrain(selected_preset, 0, 9);
+      selected_preset = constrain(selected_preset, 0, 9);
     }
   }
   encB_pos_last = encB_pos;

@@ -149,7 +149,7 @@ void loadInit() {
  */
 void writeInit() {
   uint8_t baseAddress = 20;
-  EEPROM.write(baseAddress, 3);
+  EEPROM.write(baseAddress, 7);
   if (EEPROM.commit()) {
     if (debug) Serial.println("EEPROM wrote preset");
   } else {
@@ -216,7 +216,9 @@ void loadMemorySlots() {
     if (baseAddress + CONFIG_SIZE <= EEPROM.length()) {
       EEPROM.get(baseAddress, currentConfig);
       memorySlots[0] = currentConfig;
-        updateValues();
+      selected_preset = constrain(currentConfig.last_selected, 0, 9);
+      if (debug) Serial.println("Restored selected_preset: " + String(selected_preset));
+      updateValues();
     } else {
       // Handle the error
       eeprom_error = 3.0;
@@ -257,7 +259,7 @@ void loadMemoryConfig(ConfigSlot *config, int index)
 
 void loadFromMemorySlot(int preset) 
 {
-  if (preset >= sizeof(memorySlots) / sizeof(ConfigSlot)) preset = 0;
+  if (preset < 0 || preset >= (int)sizeof(memorySlots) / sizeof(ConfigSlot)) preset = 0;
   //loadMemoryConfig(&currentConfig, preset);
   currentConfig = memorySlots[preset];
   //bpm = currentConfig.tempo;
@@ -281,6 +283,7 @@ void loadMemorySlotDefaults()
    On save, update memorySlots
 */
 void updateMemorySlot(int preset) {
+  if (preset < 0 || preset >= NUM_PRESETS) preset = 0;
   memorySlots[preset] = currentConfig;
 }
 
