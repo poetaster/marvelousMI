@@ -205,6 +205,40 @@ void displayCalibration()
   display.display();
 }
 
+void displayLoadSaveUpdate() 
+{
+  display.clearDisplay();
+  //display.cp437(true);
+
+  display.setCursor(line_1_1.x, line_1_1.y);
+  display.print("PRE: ");
+  display.print(selected_preset + 1);
+
+  display.setCursor(line_1_2.x, line_1_2.y);
+  display.print("STAT: ");
+  display.print(saveStatus);
+
+  // display load
+  display.setCursor(line_2_1.x, line_2_1.y);
+  display.print("Load: ");
+  display.print(selected_preset + 1);
+
+  // display save
+  display.setCursor(line_2_2.x, line_2_2.y);
+  display.print("Save: ");
+  display.print(selected_preset + 1);
+
+  // in save mode, default underline
+  if (loadSave == 0) {
+    display.setCursor(line_3_1.x, line_3_1.y);
+    display.print("_____");
+  } else {
+    display.setCursor(line_3_2.x, line_3_2.y);
+    display.print("_____");
+  }
+  display.display();
+}
+
 void displaySplash()
 {
   display.setRotation(2);

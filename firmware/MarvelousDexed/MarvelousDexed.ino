@@ -186,6 +186,7 @@ int8_t engine_in;
 char engine_name;
 int bpm;
 int16_t selected_preset;
+bool loadSave = 0;
 
 // persist plaits 
 int8_t saved_lfoShape = lfoShape_in;
@@ -193,8 +194,6 @@ int8_t saved_lfoSpeed = lfoSpeed_in;
 int8_t saved_fltCutoff = fltCutoff_in;
 int8_t saved_fltReso = fltReso_in;
 int8_t saved_level = 1.0f;
-int8_t saved_prog = 0;
-int8_t saved_bank = 0;
 int8_t saved_algo = 0;
 int8_t saved_modulation = 0;
 
@@ -381,7 +380,6 @@ void setup() {
   encC.begin();
   encC.flip(); 
   encA.begin();
-  //encA.flip(); 
   encB.begin();
   encB.flip(); 
 #else
@@ -390,7 +388,6 @@ void setup() {
   encA.begin();
   encA.flip(); 
   encB.begin();
-  encB.flip(); 
 #endif
 
   delay(100);
@@ -579,8 +576,8 @@ void loop() {
           displayModulation();
         } else if (display_mode == 1) {
           displayFilter();
-        } else {
-          displayModulation();
+        } else if (display_mode == 2) {
+          displayLoadSaveUpdate();
         }
       }
       update_timer = now;
@@ -589,11 +586,9 @@ void loop() {
 }
 
 /*
- *  set the globals to values from last saved voice parameters
+ *  set the globals to values from last saved/retrieved voice parameters
  */
 void setVoiceParameters(){
-    program_number = saved_prog;
-    bank_number = saved_bank;
     lfoShape_in = saved_lfoShape;
     fltCutoff_in = saved_fltCutoff;
     lfoSpeed_in = saved_lfoSpeed;
