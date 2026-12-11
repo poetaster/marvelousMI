@@ -174,35 +174,39 @@ CPicoDexed picoDexed;
 // Plaits modulation vars
 int8_t lfoShape_in = 0; // IN(4);
 int8_t lfoSpeed_in = 32;
-int8_t fltCutoff_in = 72;
+int8_t fltCutoff_in = 96;
 int8_t fltReso_in = 32;
 int8_t modulation_in = 16; //IN(6);
 int8_t algo_in; //IN(6);
 
 float lpg_in = 0.2f ;// IN(11);
-uint8_t pitch_in = 32.0;
+uint8_t pitch_in = 42;
 float trigger_in = 0.0f; //IN(5);
-int8_t engine_in;
-char engine_name;
+int8_t engine_in; // deprecated
+char engine_name; // deprecated
 int bpm;
-int16_t selected_preset;
-bool loadSave = 0;
 
-// persist plaits 
+// used for eeprom methods load/save
+int16_t selected_preset;
+int8_t save_preset;
+bool loadSave ;
+bool loading;
+
+// persist bytes?
 int8_t saved_lfoShape = lfoShape_in;
 int8_t saved_lfoSpeed = lfoSpeed_in;
 int8_t saved_fltCutoff = fltCutoff_in;
 int8_t saved_fltReso = fltReso_in;
-int8_t saved_level = 1.0f;
 int8_t saved_algo = 0;
 int8_t saved_modulation = 0;
+int8_t saved_level = 1.0f; // deprecated?
 
 // persist global
-int8_t fm_mod = 0.0f ; //IN(7);
-int8_t fltCutoff_mod = 0.0f; //IN(8);
-int8_t lfoShape_mod = 0.0f; //IN(9);
-int8_t lfoSpeed_mod = 0.0f; //IN(9);
-int8_t decay_in = 0.5f; // IN(10);
+int8_t fm_mod = 0 ; //IN(7);
+int8_t fltCutoff_mod = 0; //IN(8);
+int8_t lfoShape_mod = 0; //IN(9);
+int8_t lfoSpeed_mod = 0; //IN(9);
+int8_t decay_in = 0; // IN(10);
 int8_t fltReso_mod = 64;
 
 bool trigger_on = false;
@@ -238,7 +242,7 @@ static bool noteInStack(uint8_t pitch) {
 //#include "midi.h"
 
 int device_initialized = 0 ; // used to identify if the eeprom has been written.
-//#include "eeprom.h"
+#include "eeprom.h"
 
 bool writing = false;
 bool reading = false;
@@ -479,7 +483,7 @@ void setup() {
 
   // used to indicated we can fetch saved settings
   just_booting = true;
-  /*
+
     EEPROM.begin(2048);
     delay(150);
 
@@ -497,7 +501,7 @@ void setup() {
       //internalClock = currentConfig.internalClock;
       writeInit(); // set flag for next boot
     }
-  */
+
   // load a program
   loadProgram(0);
   // just to here it for now
@@ -587,6 +591,7 @@ void loop() {
 
 /*
  *  set the globals to values from last saved/retrieved voice parameters
+   DEFUNCT? set in eeprom function
  */
 void setVoiceParameters(){
     lfoShape_in = saved_lfoShape;
@@ -635,45 +640,52 @@ void read_buttons() {
   }
 
   // meta button pressed to cycle through banks
-  if (btn_meta.rose()) {
-    // save our last settings on meta button
-    saved_lfoShape = lfoShape_in;
-    saved_fltCutoff = fltCutoff_in;
-    saved_lfoSpeed = lfoSpeed_in;
-    saved_prog = program_number;
-    saved_bank = bank_number;
-    saved_fltReso = fltReso_in;
+  // on on long hold, save or load
+  // the load save belongs in a dedicated function
+  if (btn_meta.rose()) 
+  {
+    if ( btn_meta.previousDuration() > 350 && display_mode == 2)
+    {
+      if (loadSave == true) 
+      {
+        // save our last settings on meta button
+        updateSlot(); // grab current _in values and place in currentConfig
+        updateMemorySlot(selected_preset); // currentConfig to selected save preset n
+        // Save to eeprom after mute 
+        // send null data for (21ms @ 48kHz)
+        writing = true;
+        digitalWrite(47, HIGH);
+        digitalWrite(47, LOW);
 
-//  increment current bank on meta button
-    unsigned nBank = (picoDexed.GetCurrentBank () + 1) % picoDexed.GetNumBanks();
-    picoDexed.BankSelectLSB( (uint8_t) nBank );
-    bank_number = nBank;
-    //BankSelectLSB only arms the bank, a ProgramChange loads the voice
-    loadProgram ( (uint8_t) picoDexed.GetCurrentProgram() );
-    // Save to eeprom after mute 
-    // send null data for (21ms @ 48kHz)
-/*
-    writing = true;
-    digitalWrite(47, HIGH);
-    digitalWrite(47, LOW);
-    int16_t sampleL = 0;
-    unsigned long now = millis();
+        int16_t sampleL = 0;
+        unsigned long now = millis();
+        while ( millis() - now < 35) {
+         DAC.write(sampleL);
+         DAC.write(sampleL);
+        }
+        delay(21);
 
-    while ( millis() - now < 35) {
-        DAC.write(sampleL);
-        DAC.write(sampleL);
+        saveToEEPROM(0);
+        setVoiceParameters();
+
+        delay(1);
+        digitalWrite(47, LOW);
+        digitalWrite(47, HIGH);
+        writing = false;
+      } else if (loadSave == false) {
+        loading = true;
+        loadFromMemorySlot(selected_preset);
+        loading = false;
+      }
+
+    } else { //  increment current bank on meta button
+      unsigned nBank = (picoDexed.GetCurrentBank () + 1) % picoDexed.GetNumBanks();
+      picoDexed.BankSelectLSB( (uint8_t) nBank );
+      bank_number = nBank;
+
+      //BankSelectLSB only arms the bank, a ProgramChange loads the voice
+      loadProgram ( (uint8_t) picoDexed.GetCurrentProgram() );
     }
-    delay(21);
-
-    saveToEEPROM(0);
-    setVoiceParameters();
-
-    delay(1);
-    digitalWrite(47, LOW);
-    digitalWrite(47, HIGH);
-    writing = false;
-*/
-
   }
 
   if (!doublePressMode && !longPress) {
@@ -913,11 +925,15 @@ void read_encoders() {
       constrain(turn, 0, 31);
       algo_in = turn;
       picoDexed.SetAlgorithm(turn);
-    } else if (btn_b_state == 1 ) {
+
+    } else if (btn_b_state == 1 && display_mode != 2) {
       float turn = ( encB_delta * 0.02f ) + envSustain;
       constrain(turn, 0.f, 1.0f);
       envSustain = turn;
       env->setSustainLevel(envSustain);
+    } else if (display_mode == 2) {
+      selected_preset = selected_preset + encB_delta;
+      constrain(selected_preset, 0, 9);
     }
   }
   encB_pos_last = encB_pos;
@@ -927,16 +943,22 @@ void read_encoders() {
   // meta encoder turned to cycle through voice engines
   int encM_pos = encM.getPosition();
   if ( encM_pos != encM_pos_last ) {
-    if (btn_c_state == 0 && btn_b_state == 0 ) {
+    if (btn_c_state == 0 && btn_b_state == 0 && display_mode != 2 ) {
       program_number = (int8_t) picoDexed.GetCurrentProgram() + (int8_t)encM.getDirection();
       constrain(program_number, 0, 31);
       picoDexed.BankSelectLSB ( (uint8_t)picoDexed.GetCurrentBank() );
       loadProgram ( (uint8_t)program_number );
-    } else if (btn_b_state == 1) {
+    } else if (btn_b_state == 1 && display_mode !=2) {
       float turn = ( (int) encM.getDirection() * 0.08f ) + envAttack;
       constrain(turn, 0.f, 1.0f);
       envAttack = turn;
       env->setAttackRate(envAttack * SAMPLERATE);  // .01 second
+    } else if (display_mode == 2) {
+      if ( (int8_t)encM.getDirection() > 0 ) {
+        loadSave = 0;
+      }else{
+        loadSave = 1;
+      }
     }
   }
   encM_pos_last = encM_pos;

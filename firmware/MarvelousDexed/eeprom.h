@@ -8,7 +8,7 @@
 // we have 1 preset progmem and save altered/new settings to eeprom slots
 
 struct ConfigSlot {
-  byte voicep[8];
+  byte voicep[6];
   byte adsr[4];
   byte cvinit[3];
   int tempo;                      // Tempo for the preset
@@ -16,25 +16,26 @@ struct ConfigSlot {
   byte globalVolume;              // Global volume
   byte program_number;            // dexed program 0 -31 
   byte bank_number;               // dexed bank 0 - 35
+  byte last_selected;              // last preset used while saving
 };
   // last used preset / slot > 10 is an eeprom slot
 // voicep , adsr, mapping, tempo, clock, vol, prog, bank
 const ConfigSlot defaultSlots[NUM_PRESETS] = PROGMEM {
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  0 ,  0 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  2 ,  2 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  3 ,  3 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  4 ,  4 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  5 ,  5 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  6 ,  6 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  7 ,  7 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  8 ,  8 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 ,  9 ,  9 },
-  {{ 127, 127, 127, 127, 127, 127, 0, 0 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0 , 168 , 10 , 10 },
+  {{ 0,   0, 96,  64,   0,  16 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  0,  0, 0 },
+  {{ 1,   8, 96,  64,   0,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  2,  2, 0 },
+  {{ 2,  16, 127, 64,   0,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  3,  3, 0 },
+  {{ 3,  32, 127, 64,   0,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  4,  4, 0 },
+  {{ 0,  64, 64,  64,  16,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  5,  5, 0 },
+  {{ 0,  96, 64,  64,  12,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  6,  6, 0 },
+  {{ 0, 127, 127, 64,  21,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  7,  7, 0 },
+  {{ 3,   0, 127, 32,  24,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  8,  8, 0 },
+  {{ 4,   0, 127, 32,  30,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168,  9,  9, 0 },
+  {{ 5,   0, 127, 32,   0,  17 }, { 13, 77, 5, 204 }, { 255, 0, 10 }, 120, 0, 168, 10, 10, 0 },
 };
 
 ConfigSlot memorySlots[NUM_PRESETS], currentConfig;
 
-float eeprom_error = 0.0f;
+float eeprom_error = 0.0f; // why is this a float?
 uint8_t internalClock = 0;
 bool offset_buf[8][16];  //offset buffer , Stores the offset result
 
@@ -75,17 +76,18 @@ void updateSlot() {
     currentConfig.adsr[2] = envRelease;
     currentConfig.adsr[3] = floatToU8(envSustain );
 
-    currentConfig.voicep[0] = saved_lfoShape;
-    currentConfig.voicep[1] = saved_lfoSpeed;
-    currentConfig.voicep[2] = saved_fltCutoff;
-    currentConfig.voicep[3] = saved_fltReso;
-    currentConfig.voicep[4] = saved_algo;
-    currentConfig.voicep[5] = saved_modulation;
+    currentConfig.voicep[0] = lfoShape_in;
+    currentConfig.voicep[1] = lfoSpeed_in;
+    currentConfig.voicep[2] = fltCutoff_in;
+    currentConfig.voicep[3] = fltReso_in;
+    currentConfig.voicep[4] = algo_in;
+    currentConfig.voicep[5] = modulation_in;
 
     // cv calibration
     currentConfig.cvinit[0] = (byte) map(mapping_upper_limit, 0,4095, 0, 255);
     currentConfig.cvinit[1] = octaveOffset;
     currentConfig.cvinit[2] = octaveTotal;
+    currentConfig.last_selected = selected_preset;
 
 }
 
@@ -112,15 +114,15 @@ void updateValues(){
     env->setSustainLevel(envSustain);
 
     // voices
-    saved_lfoShape currentConfig.voicep[0];
-    saved_lfoSpeed  = currentConfig.voicep[1];
-    saved_fltCutoff = currentConfig.voicep[2];
-    saved_fltReso = currentConfig.voicep[3];
-    saved_algo = Config.voicep[4];
-    saved_modulaltion = currentConfig.voicep[5] ;
+    lfoShape_in = currentConfig.voicep[0];
+    lfoSpeed_in  = currentConfig.voicep[1];
+    fltCutoff_in = currentConfig.voicep[2];
+    fltReso_in = currentConfig.voicep[3];
+    algo_in = currentConfig.voicep[4];
+    modulation_in = currentConfig.voicep[5] ;
 
     // set globals from current voice parameters
-    setVoiceParameters();
+    //setVoiceParameters();
 
 }
 
@@ -258,9 +260,10 @@ void loadFromMemorySlot(int preset)
   if (preset >= sizeof(memorySlots) / sizeof(ConfigSlot)) preset = 0;
   //loadMemoryConfig(&currentConfig, preset);
   currentConfig = memorySlots[preset];
-  bpm = currentConfig.tempo;
-  program_number = preset;
-  internalClock = currentConfig.internalClock;
+  //bpm = currentConfig.tempo;
+  program_number = currentConfig.program_number;
+  bank_number = currentConfig.bank_number;
+  //internalClock = currentConfig.internalClock;
   // now load them
   updateValues();
 

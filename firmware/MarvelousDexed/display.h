@@ -216,7 +216,7 @@ void displayLoadSaveUpdate()
 
   display.setCursor(line_1_2.x, line_1_2.y);
   display.print("STAT: ");
-  display.print(saveStatus);
+//  display.print(saveStatus);
 
   // display load
   display.setCursor(line_2_1.x, line_2_1.y);
