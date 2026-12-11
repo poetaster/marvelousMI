@@ -592,7 +592,7 @@ void read_buttons() {
   if ( btn_c.pressed() ) {
       btn_c_state = !btn_c_state;
       display_mode++;
-      if (display_mode > 1) display_mode = 0;
+      if (display_mode > 2) display_mode = 0;
   }
   // we toggle button two state for either  adsr or normal parameters
   if ( btn_b.pressed() ) {
@@ -688,7 +688,7 @@ void voct_midi(int cv_in) {
     pitch = map( val, 0, mapping_upper_limit, 24, ( octaveTotal * 12) ); // convert pitch CV data value to a MIDI note number
     voltage = val;
     pitch = pitch+octaveOffset;
-    constrain(pitch, 0, 127);
+    pitch = constrain(pitch, 0, 127);
     if (debug) Serial.printf("cv: raw=%d limit=%d note=%d\n", val, mapping_upper_limit, (int)pitch);
   }
 
@@ -739,7 +739,7 @@ void read_trigger() {
     if (evicted != 255) {
       picoDexed.keyup(evicted); // oldest "falls off" -> send note off
     }
-    picoDexed.SetSustain(127); // back on after eject
+    // sustain stays OFF (SetSustain(0) above) so keyup() actually releases notes
   } else if (trigger_on && trig <= 700){
     // trigger falling: release all accumulated notes
     trigger_in = 0.0f;
@@ -748,7 +748,7 @@ void read_trigger() {
     }
     // one-shot alternative: picoDexed.notesOff();
     noteClear();
-    picoDexed.SetSustain(0); // back on after eject
+    picoDexed.SetSustain(0); // keep sustain off
     envTimer = 0;
     env->gate(false);
     //}
@@ -820,8 +820,7 @@ void read_encoders() {
   if ( encC_delta) {
     if (calibrating) {
       int turn = encC_delta + octaveTotal;
-      constrain(turn, 2, 10);
-      octaveTotal = turn;
+      octaveTotal = constrain(turn, 2, 10);
     }  else if (btn_b_state == 0 && display_mode == 0) {
 
       uint8_t turn = applyDelta(picoDexed.GetLFOSpeed(), encC_delta);
@@ -832,15 +831,14 @@ void read_encoders() {
     } else if (btn_b_state == 0 && display_mode == 1) {
 
       uint8_t turn = fltReso_in + encC_delta;
-      constrain(turn, 0, 127);
+      turn = constrain(turn, 0, 127);
       picoDexed.SetFilterResonance(turn);
       if (debug) Serial.print("fr: "); Serial.println(turn);
       fltReso_in = turn;
 
     } else if ( btn_b_state == 1 ) {
       float turn =  encC_delta  + envRelease;
-      constrain(turn, 1, 30);
-      envRelease = turn;
+      envRelease = constrain(turn, 1, 30);
       env->setReleaseRate(envRelease * SAMPLERATE);
     }
   }
@@ -865,15 +863,14 @@ void read_encoders() {
     }  else if (btn_b_state == 0 && display_mode == 1) {
 
       uint8_t turn = fltCutoff_in + encA_delta;
-      constrain(turn, 0, 127);
+      turn = constrain(turn, 0, 127);
       picoDexed.SetFilterCutoff(turn);
       fltCutoff_in = turn ;
       if (debug) Serial.print("fc: "); Serial.println(turn);
 
     } else if (btn_b_state == 1 ) {
       float turn = ( encA_delta * 0.01f ) + envDecay;
-      constrain(turn, 0.f, 1.0f);
-      envDecay = turn;
+      envDecay = constrain(turn, 0.f, 1.0f);
       env->setDecayRate(envDecay * SAMPLERATE);  // .01 second
     }
   }
@@ -888,25 +885,23 @@ void read_encoders() {
   if (encB_delta) {
     if (calibrating) {
       int turn = encB_delta + octaveOffset;
-      constrain(turn, 0, 24);
-      octaveOffset = turn;
+      octaveOffset = constrain(turn, 0, 24);
     }  else if (btn_b_state == 0 && display_mode == 0) {
 
       uint8_t turn = modulation_in + encB_delta;
-      constrain(turn, 0, 127);
+      turn = constrain(turn, 0, 127);
       modulation_in = turn;
       picoDexed.SetModWheel(turn);
 
     } else if (btn_b_state == 0 && display_mode == 1) {
       float turn = algo_in + encB_delta;
-      constrain(turn, 0, 31);
+      turn = constrain(turn, 0, 31);
       algo_in = turn;
       picoDexed.SetAlgorithm(turn);
 
     } else if (btn_b_state == 1 && display_mode != 2) {
       float turn = ( encB_delta * 0.02f ) + envSustain;
-      constrain(turn, 0.f, 1.0f);
-      envSustain = turn;
+      envSustain = constrain(turn, 0.f, 1.0f);
       env->setSustainLevel(envSustain);
     } else if (display_mode == 2) {
       selected_preset = selected_preset + encB_delta;
@@ -920,15 +915,13 @@ void read_encoders() {
   // meta encoder turned to cycle through voice engines
   int encM_pos = encM.getPosition();
   if ( encM_pos != encM_pos_last ) {
-    if (btn_c_state == 0 && btn_b_state == 0 && display_mode != 2 ) {
-      program_number = (int8_t) picoDexed.GetCurrentProgram() + (int8_t)encM.getDirection();
-      constrain(program_number, 0, 31);
+    if (btn_b_state == 0 && display_mode == 0 ) {
+      program_number = constrain(picoDexed.GetCurrentProgram() + (int)encM.getDirection(), 0, 31);
       picoDexed.BankSelectLSB ( (uint8_t)picoDexed.GetCurrentBank() );
       loadProgram ( (uint8_t)program_number );
     } else if (btn_b_state == 1 && display_mode !=2) {
       float turn = ( (int) encM.getDirection() * 0.08f ) + envAttack;
-      constrain(turn, 0.f, 1.0f);
-      envAttack = turn;
+      envAttack = constrain(turn, 0.f, 1.0f);
       env->setAttackRate(envAttack * SAMPLERATE);  // .01 second
     } else if (display_mode == 2) {
       if ( (int8_t)encM.getDirection() > 0 ) {
