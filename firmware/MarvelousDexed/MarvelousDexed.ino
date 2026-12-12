@@ -493,10 +493,8 @@ void setup() {
       writeInit(); // set flag for next boot
     }
 
-  // load a program
-  loadProgram(0);
-  // just to here it for now
-  picoDexed.SetModWheel(16);
+  // apply the restored preset (voice + saved parameters) to the engine
+  loadFromMemorySlot(selected_preset);
   picoDexed.SetVolume(127);
 }
 
@@ -626,9 +624,7 @@ void read_buttons() {
     {
       if (loadSave == true) 
       {
-        // save our last settings on meta button
-        updateSlot(); // grab current _in values and place in currentConfig
-        updateMemorySlot(selected_preset); // currentConfig to selected save preset n
+        // save the selected preset to eeprom (updateSlot + RAM mirror happen inside)
         // Save to eeprom after mute 
         // send null data for (21ms @ 48kHz)
         writing = true;
@@ -643,7 +639,7 @@ void read_buttons() {
         }
         delay(21);
 
-        saveToEEPROM(0);
+        saveToEEPROM(selected_preset);
 
         delay(1);
         digitalWrite(47, LOW);
@@ -655,11 +651,10 @@ void read_buttons() {
         loading = false;
       }
 
-    } else { //  increment current bank on meta button
+    } else if (display_mode == 0) { //  increment current bank on meta button
       unsigned nBank = (picoDexed.GetCurrentBank () + 1) % picoDexed.GetNumBanks();
       picoDexed.BankSelectLSB( (uint8_t) nBank );
       bank_number = nBank;
-
       //BankSelectLSB only arms the bank, a ProgramChange loads the voice
       loadProgram ( (uint8_t) picoDexed.GetCurrentProgram() );
     }
@@ -916,7 +911,8 @@ void read_encoders() {
   int encM_pos = encM.getPosition();
   if ( encM_pos != encM_pos_last ) {
     if (btn_b_state == 0 && display_mode == 0 ) {
-      program_number = constrain(picoDexed.GetCurrentProgram() + (int)encM.getDirection(), 0, 31);
+      int turn = (int) encM.getDirection() + picoDexed.GetCurrentProgram()  ;
+      program_number = constrain(turn, 0, 31);
       picoDexed.BankSelectLSB ( (uint8_t)picoDexed.GetCurrentBank() );
       loadProgram ( (uint8_t)program_number );
     } else if (btn_b_state == 1 && display_mode !=2) {

@@ -126,6 +126,24 @@ void updateValues(){
 
 }
 
+// forward decl - defined in MarvelousDexed.ino
+void loadProgram(uint8_t program);
+
+/*
+ * push the current config (voice + parameters) to the dexed engine.
+ * loadProgram() issues the ProgramChange and reads the voice defaults back
+ * into the _in globals, then the saved values overwrite the engine.
+ */
+void applyPresetToEngine() {
+  loadProgram((uint8_t) program_number);
+  picoDexed.SetLFOWaveform((uint8_t) lfoShape_in);
+  picoDexed.SetLFOSpeed((uint8_t) lfoSpeed_in);
+  picoDexed.SetFilterCutoff((uint8_t) fltCutoff_in);
+  picoDexed.SetFilterResonance((uint8_t) fltReso_in);
+  picoDexed.SetAlgorithm((uint8_t) algo_in);
+  picoDexed.SetModWheel((uint8_t) modulation_in);
+}
+
 
 void loadLastPreset() {
   uint8_t baseAddress = 30;
@@ -159,6 +177,7 @@ void writeInit() {
 }
 
 void saveToEEPROM(int slot) {
+  if (slot < 0 || slot >= NUM_PRESETS) slot = 0;
   int baseAddress = EEPROM_START_ADDRESS + (slot * CONFIG_SIZE);
   if (baseAddress + CONFIG_SIZE <= EEPROM.length()) {
     // first update from running values
@@ -168,6 +187,7 @@ void saveToEEPROM(int slot) {
     currentConfig.program_number = program_number;
     currentConfig.bank_number = bank_number;
     EEPROM.put(baseAddress, currentConfig);
+    memorySlots[slot] = currentConfig; // keep the RAM mirror in sync
   } else {
     // Handle error
     eeprom_error = 2.0;
@@ -188,44 +208,43 @@ void saveToEEPROM(int slot) {
    Thereafter, we can read all eeprom settings at start to reduce noise on loading
 */
 void initializeEEPROM() {
-  //ConfigSlot conf;
-  // only using voicep for now
-  currentConfig = defaultSlots[0];
-  memorySlots[0] = defaultSlots[0];
-  saveToEEPROM(0);
-  /*
-  for (uint8_t slot = 0; slot < 8; slot++) {
-    currentConfig = defaultSlots[slot];
+  // write every factory-default slot to eeprom and the RAM mirror.
+  // (bypasses saveToEEPROM/updateSlot, which would clobber the per-slot
+  //  voicep values with the running globals)
+  for (int slot = 0; slot < NUM_PRESETS; slot++) {
     memorySlots[slot] = defaultSlots[slot];
-    saveToEEPROM(slot);
+    EEPROM.put(EEPROM_START_ADDRESS + (slot * CONFIG_SIZE), memorySlots[slot]);
   }
-  */
-
+  EEPROM.commit();
+  currentConfig = memorySlots[0];
+  if (debug) Serial.println("Initialized EEPROM with factory defaults");
 }
 
 /*
    On device start we read all eeprom slots to be able to access them without recourse to eeprom
 */
 void loadMemorySlots() {
-  // only one
-  int slot = 0;
-
-  //for (uint8_t slot = 0; slot < 8; slot++) {
+  for (int slot = 0; slot < NUM_PRESETS; slot++) {
     int baseAddress = EEPROM_START_ADDRESS + (slot * CONFIG_SIZE);
 
     if (baseAddress + CONFIG_SIZE <= EEPROM.length()) {
-      EEPROM.get(baseAddress, currentConfig);
-      memorySlots[0] = currentConfig;
-      selected_preset = constrain(currentConfig.last_selected, 0, 9);
-      if (debug) Serial.println("Restored selected_preset: " + String(selected_preset));
-      updateValues();
+      EEPROM.get(baseAddress, memorySlots[slot]);
+      // reject obviously corrupt slots (older firmware only ever wrote slot 0)
+      if (memorySlots[slot].program_number > 31 || memorySlots[slot].bank_number > 35) {
+        memorySlots[slot] = defaultSlots[slot];
+      }
     } else {
       // Handle the error
       eeprom_error = 3.0;
       if (debug ) Serial.println("EEPROM load Error");
       return;
     }
-  //}
+  }
+  // slot 0 is the boot baseline; restore the last-used preset index
+  currentConfig = memorySlots[0];
+  selected_preset = constrain(memorySlots[0].last_selected, 0, NUM_PRESETS - 1);
+  if (debug) Serial.println("Restored selected_preset: " + String(selected_preset));
+  updateValues();
 }
 
 /* 
@@ -259,15 +278,15 @@ void loadMemoryConfig(ConfigSlot *config, int index)
 
 void loadFromMemorySlot(int preset) 
 {
-  if (preset < 0 || preset >= (int)sizeof(memorySlots) / sizeof(ConfigSlot)) preset = 0;
-  //loadMemoryConfig(&currentConfig, preset);
+  if (preset < 0 || preset >= NUM_PRESETS) preset = 0;
   currentConfig = memorySlots[preset];
-  //bpm = currentConfig.tempo;
+  bpm = currentConfig.tempo;
   program_number = currentConfig.program_number;
   bank_number = currentConfig.bank_number;
   //internalClock = currentConfig.internalClock;
   // now load them
   updateValues();
+  applyPresetToEngine(); // and push voice + params to the engine
 
 }
 
