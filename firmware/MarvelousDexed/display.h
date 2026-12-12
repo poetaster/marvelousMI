@@ -224,7 +224,7 @@ void displayLoadSaveUpdate()
   display.print(selected_preset + 1);
 
   // display save
-  display.setCursor(line_2_2.x, line_2_2.y);
+  display.setCursor(line_2_3.x, line_2_3.y);
   display.print("Save: ");
   display.print(selected_preset + 1);
 
@@ -233,7 +233,7 @@ void displayLoadSaveUpdate()
     display.setCursor(line_3_1.x, line_3_1.y);
     display.print("_____");
   } else {
-    display.setCursor(line_3_2.x, line_3_2.y);
+    display.setCursor(line_3_3.x, line_3_3.y);
     display.print("_____");
   }
   display.display();
