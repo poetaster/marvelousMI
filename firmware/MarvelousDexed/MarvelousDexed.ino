@@ -6,7 +6,7 @@
       MIT License Copyright (c)  2020 (emilie.o.gillet@gmail.com)
 */
 
-bool debug = true;
+bool debug = false;
 
 #include <Arduino.h>
 #include <math.h>
@@ -242,7 +242,7 @@ const int encoderSW_pin = 28;
 
 // encoder related // 2,3 8,9
 // define bournes here for the two variants, one with ec11 and one with bournes
-//#define BOURNES 1
+#define BOURNES 1
 
 // ugly, but using both ranges does not work
 // this depends on poetasters version of the arduino library
@@ -479,7 +479,7 @@ void setup() {
     delay(150);
 
     loadInit();
-    if (device_initialized == 4 ) {
+    if (device_initialized == 9 ) {
       // only one for now 
       //loadLastPreset(); // sets selected_preset from base eeprom save point
       loadMemorySlots();
@@ -699,8 +699,8 @@ void voct_midi(int cv_in) {
 void read_trigger()
 {
   int16_t trig ;
-  for (int j = 0; j < 15; ++j) trig += analogRead(CV2); // read the A/D a few times and average for a more stable value
-  trig = trig / 15 ;
+  for (int j = 0; j < 5; ++j) trig += analogRead(CV2); // read the A/D a few times and average for a more stable value
+  trig = trig / 5 ;
 
   if (trig  > 500 && ! trigger_on ) {
     // trigger rising start a new phrase

@@ -169,7 +169,7 @@ void loadInit() {
  */
 void writeInit() {
   uint8_t baseAddress = 20;
-  EEPROM.write(baseAddress, 4);
+  EEPROM.write(baseAddress, 9);
   if (EEPROM.commit()) {
     if (debug) Serial.println("EEPROM wrote preset");
   } else {
