@@ -9,10 +9,15 @@ The 'marvelous' version is a eurorack version with slightly different ADC input 
 
 This is a basic circuit around an Olimex Pico2-xxl using a pcm5102 DAC for audio.
 
-The firmware directory includes a complete synth with 3 parts:
+The firmware directory includes a complete synth with 3 parts Mutable:
 * MI braids
 * MI plaits
 * MI rings
+
+Both the desktop and eurorack versions also now have a firmware for dexed, the fm synth.
+The marvelousDexed firmware features cv control of filter and modulation parameters and the ability to change the algorithm.
+The marvelous desktop dexed version includes those features and supports midi controll with custom handlers for arturias minilab 3, built in.
+
 
 It's WIP but fully functional with midi and cv input.
 
