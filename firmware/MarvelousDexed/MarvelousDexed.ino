@@ -109,11 +109,11 @@ float max_voltage_of_adc = 3.3;
 float voltage_division_ratio = 0.3333333333333;
 float notes_per_octave = 12;
 float volts_per_octave = 0.54;
-float mapping_upper_limit = 4095; //60.0f; //(max_voltage_of_adc / voltage_division_ratio) * notes_per_octave * volts_per_octave;
-float mapping_lower_limit = 0; //36.0f;
+//float mapping_upper_limit = 4095.f; //(max_voltage_of_adc / voltage_division_ratio) * notes_per_octave * volts_per_octave;
+//float mapping_lower_limit = 0.f; //36.0f;
 
-//int mapping_upper_limit = 4095; // raw ADC value at the top of the CV1 range (max 4095)
-//int mapping_lower_limit = 0;
+int mapping_upper_limit = 4095; // raw ADC value at the top of the CV1 range (max 4095)
+int mapping_lower_limit = 0;
 
 
 // trigger is on gp0
@@ -260,7 +260,7 @@ PioEncoder encC(8);//, PIO pio0);
 #if defined(BOURNES)
 RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::TWO03); // bournes
 #else
-RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::TWO03); // mark
+RotaryEncoder encM( 36,  37,  RotaryEncoder::LatchMode::FOUR3); // mark
 #endif
 
 int encC_pos_last = 0;
@@ -479,7 +479,7 @@ void setup() {
     delay(150);
 
     loadInit();
-    if (device_initialized == 7 ) {
+    if (device_initialized == 4 ) {
       // only one for now 
       //loadLastPreset(); // sets selected_preset from base eeprom save point
       loadMemorySlots();
@@ -498,16 +498,17 @@ void setup() {
   picoDexed.SetVolume(127);
 }
 
+static int16_t sample[kBlockSize];
+
 // main loop for audio rendering
 void loop1() {
 
   if ( DAC.availableForWrite() >= kBlockSize * 4) {
     if ( ! writing && ! calibrating) {
 
-      static int16_t smp[kBlockSize];
-      CPicoDexed::SampleCallback(smp, kBlockSize);     // render mono 
+      CPicoDexed::SampleCallback(sample, kBlockSize);     // render mono 
       for (size_t i = 0; i < kBlockSize; i++)
-        DAC.write16( (int16_t) smp[i] * 2, (int16_t) smp[i] * 2);
+        DAC.write16( sample[i] * 1.5, sample[i] * 1.5 );
       /*
       if (program_number == 0) {
         updatePlaitsAudio();
@@ -536,7 +537,11 @@ void setup1() {
 void loop() {
 
   if (! writing) { // don't do shit when eeprom is being written1.00
-    // we need these on boot so the second loop can catch the startup button.
+
+    // need faster updates
+    read_encoders();
+    read_trigger();
+
     btn_a.update();
     btn_b.update();
     btn_c.update();
@@ -544,9 +549,6 @@ void loop() {
 
     unsigned long now = millis();
 
-    // need faster updates
-    read_encoders();
-    read_trigger();
 
     if ( now - update_timer > 2 ) {
 
@@ -555,11 +557,8 @@ void loop() {
       if ( cv_connected() == true) {
         read_cv();
       }
-
       read_buttons();
-
       // display updates
-
       if (btn_b_state == 1 && ! calibrating) {
         displayADSR();
       } else if (calibrating) {
@@ -671,7 +670,7 @@ void voct_midi(int cv_in) {
   //val = analogRead(cv_in); // read the A/D a few times and average for a more stable value
   for (int j = 0; j < 5; ++j) val += analogRead(cv_in); // read the A/D a few times and average for a more stable value
   val = val / 5;
-  if (calibrating && val >= 200) { 
+  if (calibrating) {
     mapping_upper_limit = val;
   }
 
@@ -683,7 +682,6 @@ void voct_midi(int cv_in) {
     pitch = map( val, 0, mapping_upper_limit, 24, ( octaveTotal * 12) ); // convert pitch CV data value to a MIDI note number
     voltage = val;
     pitch = pitch+octaveOffset;
-    pitch = constrain(pitch, 0, 127);
     if (debug) Serial.printf("cv: raw=%d limit=%d note=%d\n", val, mapping_upper_limit, (int)pitch);
   }
 
@@ -698,12 +696,13 @@ void voct_midi(int cv_in) {
 }
 
 // in marvelous, moved to digital pin tx/gp0
-void read_trigger() {
+void read_trigger()
+{
   int16_t trig ;
-  for (int j = 0; j < 5; ++j) trig += analogRead(CV2); // read the A/D a few times and average for a more stable value
-  trig = trig / 5 ;
+  for (int j = 0; j < 15; ++j) trig += analogRead(CV2); // read the A/D a few times and average for a more stable value
+  trig = trig / 15 ;
 
-  if (trig  > 900 && ! trigger_on ) {
+  if (trig  > 500 && ! trigger_on ) {
     // trigger rising start a new phrase
     // we're collecting notes while trigger is on
     if (debug) Serial.print("trig: "); Serial.println(trig);
@@ -718,7 +717,7 @@ void read_trigger() {
     envTimer = millis();
     env->gate(true);
     //}
-  } else if (trigger_on && trig > 700) {
+  } else if (trigger_on && trig > 500) {
     // trigger held: accumulate notes 
 
     picoDexed.SetSustain(0); // keep the sustain pedal OFF so keyup() actually releases notes
@@ -735,7 +734,7 @@ void read_trigger() {
       picoDexed.keyup(evicted); // oldest "falls off" -> send note off
     }
     // sustain stays OFF (SetSustain(0) above) so keyup() actually releases notes
-  } else if (trigger_on && trig <= 700){
+  } else if (trigger_on && trig < 500){
     // trigger falling: release all accumulated notes
     trigger_in = 0.0f;
     for (uint8_t i = 0; i < noteCount; i++) {
@@ -763,7 +762,10 @@ void read_cv()
   fltCutoff_mod = timbre >> 6; // bitshift 12 - 6 bits
   if ( fltCutoff_mod > 1 ) {
     turn = fltCutoff_in + fltCutoff_mod;
-    picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
+    turn = constrain(turn, 0, 127);
+    //for (int i; i < turn; ++i ) {
+      picoDexed.SetFilterCutoff( turn );
+    //}
   }
   // remove offset if using the diode clamp
   //fltCutoff_mod = fltCutoff_mod - 0.5;
@@ -773,7 +775,8 @@ void read_cv()
   lfoShape_mod = morph >> 6;
   if ( lfoShape_mod > 1 ) {
     turn = modulation_in + lfoShape_mod;
-    picoDexed.SetModWheel( constrain(turn, 0, 127) );
+    turn = constrain(turn, 0, 127);
+    picoDexed.SetModWheel( turn );
   }
   //lfoShape_mod = lfoShape_mod - 0.5f;
 
@@ -789,10 +792,11 @@ void read_cv()
 
   // don't remember if this was important
   int16_t pos = avg_cv(CV6) ; // f&d noise floor
-  fltReso_mod =  pos > 6;
+  fltReso_mod =  pos >> 6;
   if ( fltReso_mod > 1 ) {
     turn = fltReso_in + fltReso_mod;
-    picoDexed.SetFilterCutoff( constrain(turn, 0, 127) );
+    turn = constrain(turn, 0,127);
+    picoDexed.SetFilterResonance( turn );
   }
 
   // plaits

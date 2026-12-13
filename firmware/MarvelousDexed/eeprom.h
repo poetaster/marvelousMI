@@ -135,7 +135,9 @@ void loadProgram(uint8_t program);
  * into the _in globals, then the saved values overwrite the engine.
  */
 void applyPresetToEngine() {
-  loadProgram((uint8_t) program_number);
+
+  picoDexed.BankSelectLSB ( (uint8_t) bank_number );
+  loadProgram( (uint8_t) program_number);
   picoDexed.SetLFOWaveform((uint8_t) lfoShape_in);
   picoDexed.SetLFOSpeed((uint8_t) lfoSpeed_in);
   picoDexed.SetFilterCutoff((uint8_t) fltCutoff_in);
@@ -167,7 +169,7 @@ void loadInit() {
  */
 void writeInit() {
   uint8_t baseAddress = 20;
-  EEPROM.write(baseAddress, 7);
+  EEPROM.write(baseAddress, 4);
   if (EEPROM.commit()) {
     if (debug) Serial.println("EEPROM wrote preset");
   } else {
@@ -223,7 +225,8 @@ void initializeEEPROM() {
 /*
    On device start we read all eeprom slots to be able to access them without recourse to eeprom
 */
-void loadMemorySlots() {
+void loadMemorySlots() 
+{
   for (int slot = 0; slot < NUM_PRESETS; slot++) {
     int baseAddress = EEPROM_START_ADDRESS + (slot * CONFIG_SIZE);
 
@@ -278,7 +281,7 @@ void loadMemoryConfig(ConfigSlot *config, int index)
 
 void loadFromMemorySlot(int preset) 
 {
-  if (preset < 0 || preset >= NUM_PRESETS) preset = 0;
+  preset = constrain(preset, 0, NUM_PRESETS - 1);
   currentConfig = memorySlots[preset];
   bpm = currentConfig.tempo;
   program_number = currentConfig.program_number;
