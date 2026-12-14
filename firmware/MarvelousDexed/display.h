@@ -183,9 +183,9 @@ void displayCalibration()
   display.setCursor(line_1_1.x, line_1_1.y);
   display.print("Calibrate");
   // volume
-  display.setCursor(line_1_3.x, line_1_3.y);
-  display.print("V");
-  drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
+  //display.setCursor(line_1_3.x, line_1_3.y);
+  //display.print("V");
+  //drawCircle( global_volume * 100, line_1_3.x + 16, line_1_3.y ); // global volume
 
   // offset octave from 0
   display.setCursor(line_2_1.x, line_2_1.y);
@@ -200,7 +200,7 @@ void displayCalibration()
   // upper bounds on ADC input
   display.setCursor(line_3_2.x, line_3_2.y);
   display.print("High: ");
-  display.print(mapping_upper_limit, 2);
+  display.print(mapping_upper_limit);
 
   display.display();
 }
@@ -216,7 +216,7 @@ void displayLoadSaveUpdate()
 
   display.setCursor(line_1_2.x, line_1_2.y);
   display.print("STAT: ");
-//  display.print(saveStatus);
+  display.print(saveStatus);
 
   // display load
   display.setCursor(line_2_1.x, line_2_1.y);

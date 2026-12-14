@@ -189,6 +189,7 @@ int bpm;
 // used for eeprom methods load/save
 int16_t selected_preset;
 int8_t save_preset;
+String saveStatus = "...";
 bool loadSave ;
 bool loading;
 
@@ -644,10 +645,12 @@ void read_buttons() {
         digitalWrite(47, LOW);
         digitalWrite(47, HIGH);
         writing = false;
+        saveStatus = "Saved";
       } else if (loadSave == false) {
         loading = true;
         loadFromMemorySlot(selected_preset);
         loading = false;
+        saveStatus = "Loaded";
       }
 
     } else if (display_mode == 0) { //  increment current bank on meta button
