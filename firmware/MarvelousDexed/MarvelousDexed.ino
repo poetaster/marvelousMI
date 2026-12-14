@@ -480,7 +480,7 @@ void setup() {
     delay(150);
 
     loadInit();
-    if (device_initialized == 9 ) {
+    if (device_initialized == 1 ) {
       // only one for now 
       //loadLastPreset(); // sets selected_preset from base eeprom save point
       loadMemorySlots();
